@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import re
 from abc import ABC, abstractmethod
 from datetime import date
 from pathlib import Path
 
-from bankparser.models import ParseResult
+from bankparser.models import ParseResult, ReconciliationCheck
 
 # Spanish month name → month number (full and abbreviated forms)
 MONTHS_ES = {
@@ -62,6 +63,33 @@ class BaseParser(ABC):
         ...
 
     # ── Helpers available to all parsers ──────────────────────────────────────
+
+    def _reconcile_totals(
+        self, result: ParseResult, lines: list[str], total_pattern: re.Pattern[str]
+    ) -> None:
+        """Sum cargos/abonos totals and compare positive magnitudes in whole cents.
+
+        The pattern must capture the total kind and its unsigned amount, in that order.
+        Only transactions currently in result participate in the checks.
+        """
+        totals: dict[str, int] = {}
+        for line in lines:
+            total_match = total_pattern.match(line.strip())
+            if total_match:
+                kind = total_match.group(1).lower()
+                cents = round(self.parse_mx_amount(total_match.group(2)) * 100)
+                totals[kind] = totals.get(kind, 0) + cents
+        for kind, cents in totals.items():
+            actual_cents = sum(
+                round(abs(tx.amount) * 100)
+                for tx in result.transactions
+                if (tx.amount < 0 if kind == "abonos" else tx.amount > 0)
+            )
+            result.add_check(
+                ReconciliationCheck(
+                    f"{self.bank_name.upper()} total {kind}", cents / 100, actual_cents / 100
+                )
+            )
 
     @staticmethod
     def parse_spanish_date(day: int, month_name: str, year: int) -> date:

@@ -6,7 +6,13 @@ import contextlib
 import re
 from pathlib import Path
 
-from bankparser.models import ParseResult, StatementInfo, Transaction, TransactionType
+from bankparser.models import (
+    ParseResult,
+    ReconciliationCheck,
+    StatementInfo,
+    Transaction,
+    TransactionType,
+)
 from bankparser.parsers.base import MONTHS_ES, BaseParser
 
 
@@ -94,6 +100,8 @@ class AmexParser(BaseParser):
             all_lines.extend(page_text.split("\n"))
 
         transactions: list[Transaction] = []
+        result = ParseResult(info=info, transactions=transactions, warnings=warnings)
+        block_start = 0
         last_date = None
         i = 0
 
@@ -108,6 +116,17 @@ class AmexParser(BaseParser):
             total_match = self.TOTAL_RE.search(line)
             if total_match:
                 name = total_match.group(1).strip().upper()
+                # The fixture generator defines this as the absolute net of the block.
+                # This assumption still needs validation against a real Amex statement.
+                actual_cents = abs(sum(round(tx.amount * 100) for tx in transactions[block_start:]))
+                result.add_check(
+                    ReconciliationCheck(
+                        f"Amex total {name}",
+                        self.parse_mx_amount(total_match.group(2)),
+                        actual_cents / 100,
+                    )
+                )
+                block_start = len(transactions)
                 if default_cardholder.split()[0].upper() in name:
                     # After "Total de Pedro..." → next transactions are additional cardholder
                     current_cardholder = "ADICIONAL"
@@ -248,7 +267,7 @@ class AmexParser(BaseParser):
         # Update cardholder names if we found them in the totals
         self._resolve_cardholders(transactions, all_lines, default_cardholder)
 
-        return ParseResult(info=info, transactions=transactions, warnings=warnings)
+        return result
 
     # ── Internal helpers ──────────────────────────────────────────────────────
 

@@ -54,6 +54,14 @@ def test_no_warnings(result):
     assert len(result.warnings) == 0
 
 
+def test_cardholder_totals_reconcile(result):
+    assert [(c.label, c.expected, c.actual) for c in result.checks] == [
+        ("Amex total PEDRO MARTINEZ GONZALEZ", 29999.54, 29999.54),
+        ("Amex total MARIA LOPEZ HERNANDEZ", 9296.70, 9296.70),
+    ]
+    assert all(c.ok and c.difference == 0 for c in result.checks)
+
+
 def test_december_dates_are_2025(result):
     dec_txs = [tx for tx in result.transactions if tx.date.month == 12]
     assert len(dec_txs) > 0

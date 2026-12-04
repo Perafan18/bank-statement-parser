@@ -145,7 +145,8 @@ PDF ──→ Parser (auto-detect) ──→ ParseResult ──→ Categorizer �
 | `Transaction` | A single transaction. Every parser produces these, every exporter consumes them. Fields: date, description, amount, currency, bank, cardholder, tx_type, category, installment, reference, original_amount, original_currency, exchange_rate, tags |
 | `TransactionType` | Enum: `CHARGE`, `PAYMENT`, `CREDIT`, `FEE`, `INTEREST`, `TAX`, `MSI`, `MSI_ADJUSTMENT`, `TRANSFER` |
 | `StatementInfo` | Statement metadata: bank, account_number, cardholder, period dates, balances |
-| `ParseResult` | Container: `info` (StatementInfo) + `transactions` (list) + `warnings` (list) |
+| `ReconciliationCheck` | Printed total (`expected`) versus parsed total (`actual`), with `label`, `difference` (statement minus parsed), and `ok`; compared in whole cents |
+| `ParseResult` | Container: `info` (StatementInfo) + `transactions` (list) + `warnings` (list) + `checks` (list of ReconciliationCheck, empty when totals are absent) |
 
 ### Parsers (`parsers/`)
 

@@ -13,8 +13,10 @@ Foreign currency transactions have a MONEDA EXTRANJERA line:
 OCR artifacts from table borders (|, _, [) are cleaned automatically.
 
 NOTE: OCR quality varies. Dense transaction tables may have amounts
-split to separate lines. The parser extracts what it can reliably
-parse and warns about discrepancies against the statement totals.
+split to separate lines. Printed regular-section cargos/abonos totals,
+when present, are reconciled in whole cents against parsed charges/credits.
+Discrepancies are recorded in ParseResult.checks and warnings; transactions
+are never changed to force a match.
 """
 
 from __future__ import annotations
@@ -106,6 +108,7 @@ class HSBCParser(BaseParser):
     SECTION_RE = re.compile(r"CARGOS,?\s*ABONOS\s+Y\s+COMPRAS\s+REGULARES")
     TARJETA_RE = re.compile(r"Tarjeta\s+(titular|adicional)\s+(\d+)", re.IGNORECASE)
     TOTAL_RE = re.compile(r"^Total\s*(cargos|abonos)", re.IGNORECASE)
+    TOTAL_AMOUNT_RE = re.compile(r"^Total\s*(cargos|abonos).*?\$\s*([\d,]+\.\d{2})", re.IGNORECASE)
 
     # Lines to skip inside transaction section
     SKIP_PATTERNS = [
@@ -145,7 +148,9 @@ class HSBCParser(BaseParser):
             for tx in transactions:
                 tx.cardholder = info.cardholder
 
-        return ParseResult(info=info, transactions=transactions, warnings=warnings)
+        result = ParseResult(info=info, transactions=transactions, warnings=warnings)
+        self._reconcile_totals(result, all_lines, self.TOTAL_AMOUNT_RE)
+        return result
 
     # ── Info extraction ───────────────────────────────────────────────────────
 

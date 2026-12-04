@@ -6,10 +6,17 @@ El formato esta basado en [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Agregado
+
+- Conciliación de cargos y abonos regulares de BBVA (sin tablas MSI), cargos y abonos de HSBC (sumando totales OCR repetidos) y totales por bloque de tarjetahabiente de Amex. Las diferencias generan advertencias sin modificar movimientos; sin totales no se agregan verificaciones.
+- `ParseResult.checks` expone totales esperados y extraídos, diferencias en centavos y resultado. El CLI confirma cuando pasan todas las verificaciones de un archivo.
+- Los totales de Amex usan el neto absoluto de cada bloque según el generador de fixtures; aún falta validar este supuesto con un estado real.
+
 ### Cambiado
 
 - **Cambio de comportamiento:** los CSV de `sure` y `monarch` ahora invierten el signo del monto interno: cargos negativos y pagos y reembolsos/creditos positivos. La configuracion predeterminada `inflows_positive` de Sure funciona tal cual. La convencion de signos de `generic` no cambia.
 - Los montos cero se exportan como `0.00`, nunca `-0.00`, en todos los formatos. Los montos originales en moneda extranjera dentro de las notas conservan su valor sin signo.
+- Los generadores de PDFs de BBVA y HSBC calculan los totales impresos a partir de sus movimientos.
 
 ## [0.1.0] - 2026-03-01
 

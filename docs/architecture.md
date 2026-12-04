@@ -17,7 +17,8 @@ PDF ──→ Parser (auto-detect) ──→ ParseResult ──→ Categorizer �
 | `Transaction` | Una transaccion individual. Cada parser las produce, cada exporter las consume. Campos: date, description, amount, currency, bank, cardholder, tx_type, category, installment, reference, original_amount, original_currency, exchange_rate, tags |
 | `TransactionType` | Enum: `CHARGE`, `PAYMENT`, `CREDIT`, `FEE`, `INTEREST`, `TAX`, `MSI`, `MSI_ADJUSTMENT`, `TRANSFER` |
 | `StatementInfo` | Metadatos del estado de cuenta: bank, account_number, cardholder, fechas del periodo, saldos |
-| `ParseResult` | Contenedor: `info` (StatementInfo) + `transactions` (lista) + `warnings` (lista) |
+| `ReconciliationCheck` | Total impreso (`expected`) contra total extraído (`actual`), con `label`, `difference` (impreso menos extraído) y `ok`; comparación en centavos enteros |
+| `ParseResult` | Contenedor: `info` (StatementInfo) + `transactions` (lista) + `warnings` (lista) + `checks` (lista de ReconciliationCheck, vacía si no hay totales) |
 
 ## Parsers (`parsers/`)
 

@@ -54,6 +54,14 @@ def test_no_warnings(result):
     assert len(result.warnings) == 0
 
 
+def test_statement_totals_reconcile(result):
+    assert [(c.label, c.expected, c.actual) for c in result.checks] == [
+        ("BBVA total cargos", 75416.60, 75416.60),
+        ("BBVA total abonos", 53130.48, 53130.48),
+    ]
+    assert all(c.ok for c in result.checks)
+
+
 def test_has_payments(result):
     payments = [tx for tx in result.transactions if tx.tx_type == TransactionType.PAYMENT]
     assert len(payments) >= 5

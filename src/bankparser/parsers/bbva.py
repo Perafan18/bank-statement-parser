@@ -63,6 +63,8 @@ class BBVAParser(BaseParser):
     # e.g. "USD $100.45 TIPO DE CAMBIO $17.99"
     FOREIGN_RE = re.compile(r"^\s*([A-Z]{3})\s+\$([\d,]+\.\d{2})\s+TIPO DE CAMBIO\s+\$([\d,.]+)")
 
+    TOTAL_RE = re.compile(r"^TOTAL\s+(CARGOS|ABONOS)\s+-?\$\s*([\d,]+\.\d{2})")
+
     # Installment prefix in description: "03 DE 03 TIENDA GRANDE"
     INSTALLMENT_RE = re.compile(r"^(\d{2}\s+DE\s+\d{2,3})\s+(.+)")
 
@@ -106,6 +108,8 @@ class BBVAParser(BaseParser):
             all_lines.extend(text.split("\n"))
 
         transactions = self._parse_regular_section(all_lines)
+        result = ParseResult(info=info, transactions=transactions, warnings=warnings)
+        self._reconcile_totals(result, all_lines, self.TOTAL_RE)
         transactions.extend(self._parse_msi_section(all_lines))
 
         # Propagate cardholder from statement info to all transactions
@@ -113,7 +117,7 @@ class BBVAParser(BaseParser):
             for tx in transactions:
                 tx.cardholder = info.cardholder
 
-        return ParseResult(info=info, transactions=transactions, warnings=warnings)
+        return result
 
     # ── Info extraction ───────────────────────────────────────────────────────
 

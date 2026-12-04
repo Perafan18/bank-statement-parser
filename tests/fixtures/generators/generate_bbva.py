@@ -888,8 +888,10 @@ def write_regular_section(w: PDFWriter) -> None:
             w.write_line(f"                        {_format_foreign_continuation(tx)}")
 
     w.skip_line()
-    w.write_line("TOTAL CARGOS $88,000.00")
-    w.write_line("TOTAL ABONOS -$53,130.48")
+    charges = sum(round(tx["amount"] * 100) for tx in REGULAR_TRANSACTIONS if tx["sign"] == "+")
+    credits = sum(round(tx["amount"] * 100) for tx in REGULAR_TRANSACTIONS if tx["sign"] == "-")
+    w.write_line(f"TOTAL CARGOS ${format_amount(charges / 100)}")
+    w.write_line(f"TOTAL ABONOS -${format_amount(credits / 100)}")
 
 
 def write_msi_sin_section(w: PDFWriter) -> None:

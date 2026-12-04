@@ -6,10 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- Statement reconciliation checks for BBVA regular-section charges/credits (excluding MSI tables), HSBC charges/credits (summing repeated OCR totals), and Amex totals per cardholder block. Mismatches add warnings without changing transactions; missing totals create no checks.
+- `ParseResult.checks` exposes expected/actual totals, cent-based differences, and pass status. The CLI confirms when all checks for a file pass.
+- Amex totals use the absolute net of each block, based on the fixture generator; validation against a real statement is still needed.
+
 ### Changed
 
 - **Behavior change:** `sure` and `monarch` CSV outputs now negate internal amounts: charges are negative, and payments and refunds/credits are positive. Sure's default `inflows_positive` import setting works as-is. The `generic` sign convention is unchanged.
 - Zero amounts are exported as `0.00`, never `-0.00`, in all formats. Original foreign-currency amounts in notes remain unsigned.
+- BBVA and HSBC PDF fixture generators now calculate printed totals from their transaction data.
 
 ## [0.1.0] - 2026-03-01
 

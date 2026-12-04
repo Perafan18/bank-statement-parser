@@ -8,7 +8,13 @@ import pytest
 from click.testing import CliRunner
 
 from bankparser.cli import main
-from bankparser.models import ParseResult, StatementInfo, Transaction, TransactionType
+from bankparser.models import (
+    ParseResult,
+    ReconciliationCheck,
+    StatementInfo,
+    Transaction,
+    TransactionType,
+)
 
 
 @pytest.fixture
@@ -74,6 +80,30 @@ class TestMainGroup:
 
 
 class TestParseCommand:
+    @pytest.mark.parametrize("checks_ok", [[], [True, True], [True, False]])
+    def test_parse_reports_only_all_passing_totals(
+        self, runner, tmp_path, mock_parse_result, checks_ok
+    ):
+        mock_parse_result.checks = [
+            ReconciliationCheck("test total", 10.0, 10.0 if ok else 9.0) for ok in checks_ok
+        ]
+        pdf = tmp_path / "statement.pdf"
+        pdf.write_bytes(b"%PDF-1.4 fake")
+        with (
+            patch("bankparser.cli.create_default_registry") as registry,
+            patch("bankparser.cli.get_db", return_value=MagicMock()),
+        ):
+            registry.return_value.parse.return_value = mock_parse_result
+            result = runner.invoke(
+                main, ["parse", str(pdf), "--no-ask", "-o", str(tmp_path / "out.csv")]
+            )
+        assert result.exit_code == 0
+        if checks_ok == [True, True]:
+            assert "Totals match the statement (2 checks)" in result.output
+            assert result.output.index("5 transactions") < result.output.index("Totals match")
+        else:
+            assert "Totals match the statement" not in result.output
+
     def test_parse_file_not_found(self, runner, tmp_path):
         result = runner.invoke(main, ["parse", str(tmp_path / "nonexistent.pdf")])
         assert result.exit_code != 0

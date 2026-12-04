@@ -2,7 +2,15 @@
 
 from datetime import date
 
-from bankparser.models import ParseResult, StatementInfo, Transaction, TransactionType
+import pytest
+
+from bankparser.models import (
+    ParseResult,
+    ReconciliationCheck,
+    StatementInfo,
+    Transaction,
+    TransactionType,
+)
 
 
 class TestTransaction:
@@ -72,3 +80,20 @@ class TestParseResult:
         assert result.total_charges == 0.0
         assert result.total_credits == 0.0
         assert result.transaction_count == 0
+
+
+@pytest.mark.parametrize(
+    "expected, actual, difference, ok",
+    [
+        (0.30, 0.10 + 0.20, 0.00, True),
+        (100.30, 80.10 + 0.20, 20.00, False),
+        (-40.00, -40.01, 0.01, False),
+        (10.00, 10.01, -0.01, False),
+    ],
+)
+def test_reconciliation_compares_whole_cents(
+    expected: float, actual: float, difference: float, ok: bool
+) -> None:
+    check = ReconciliationCheck("test total", expected, actual)
+    assert check.difference == difference
+    assert check.ok is ok

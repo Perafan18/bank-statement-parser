@@ -686,8 +686,10 @@ def _build_page_lines() -> list[list[str]]:
 
     # Totals
     all_lines.append("")
-    all_lines.append("Total cargos $68,000.00")
-    all_lines.append("Total abonos $34,606.90")
+    charges = sum(round(tx["amount"] * 100) for tx in TRANSACTIONS if not tx.get("is_credit"))
+    credits = sum(round(tx["amount"] * 100) for tx in TRANSACTIONS if tx.get("is_credit"))
+    all_lines.append(f"Total cargos ${format_amount(charges / 100)}")
+    all_lines.append(f"Total abonos ${format_amount(credits / 100)}")
 
     # Split into pages
     pages: list[list[str]] = []
