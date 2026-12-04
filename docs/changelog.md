@@ -6,6 +6,10 @@ El formato esta basado en [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Documentacion
+
+- Se corrigio la afirmacion de que las reglas de categorizacion vienen pre-configuradas, incluida la entrada 0.1.0: una base nueva tiene 23 categorias y ninguna regla. Crea reglas desde el prompt interactivo de `bankparse parse` o con `bankparse rules add`.
+
 ### Agregado
 
 - `InstallmentPlan` y `ParseResult.installment_plans` (vacía por defecto) exponen fechas, descripciones, montos originales, saldos pendientes, pagos requeridos, números de mensualidad, tasas anuales e intereses/IVA del periodo cuando existen en los planes BBVA. Los planes no se exportan a CSV.
@@ -35,7 +39,7 @@ El formato esta basado en [Keep a Changelog](https://keepachangelog.com/).
 
 - **Parsers:** Amex Mexico, BBVA Mexico TDC, HSBC Mexico TDC (basado en OCR)
 - **Formatos de exportacion:** Generico (todos los campos), Sure/Maybe Finance, Monarch Money
-- **Categorizacion:** Respaldada por SQLite con 22 categorias y 80+ reglas pre-configuradas
+- **Categorizacion:** Respaldada por SQLite con 23 categorias iniciales y ninguna regla pre-configurada; crea reglas desde el prompt interactivo de `bankparse parse` o con `bankparse rules add`
 - **CLI:** Comandos `bankparse parse`, `categories`, `rules`, `info`
 - **Soporte OCR:** PDFs de HSBC con fuentes CID-encoded via pytesseract + pdf2image
 - **Multi-tarjetahabiente:** Estados de Amex distinguen titular vs adicionales

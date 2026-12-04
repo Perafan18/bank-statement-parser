@@ -1,8 +1,6 @@
 # Bank Statement Parser
 
 [![CI](https://github.com/Perafan18/bank-statement-parser/actions/workflows/ci.yml/badge.svg)](https://github.com/Perafan18/bank-statement-parser/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/bankparser)](https://pypi.org/project/bankparser/)
-[![Python](https://img.shields.io/pypi/pyversions/bankparser)](https://pypi.org/project/bankparser/)
 [![License](https://img.shields.io/github/license/Perafan18/bank-statement-parser)](LICENSE)
 [![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-blue)](https://Perafan18.github.io/bank-statement-parser/)
 
@@ -13,7 +11,7 @@ Monarch Money, and others.
 ## Features
 
 - **Multi-bank support**: Amex, BBVA, HSBC Mexico with auto-detection
-- **Smart categorization**: SQLite-backed rules with priority, bank-specific patterns, and ~80 pre-seeded rules
+- **Smart categorization**: 23 seeded categories and SQLite-backed rules with priority and bank-specific patterns; no rules are pre-seeded. Create rules from the interactive prompt during `bankparse parse` or with `bankparse rules add`.
 - **Multiple export formats**: Generic (all fields), Sure/Maybe Finance, Monarch Money
 - **Installment tracking**: Posted installments retain their installment number (cargo X de Y). BBVA deferred purchase tables (sin/con intereses) are stored separately as plans, never CSV transactions.
 - **Foreign currency**: Original amount, currency code, and exchange rate preserved
@@ -73,7 +71,7 @@ bankparse parse statement.pdf --cardholder garcia
 
 ## Category Management
 
-Categories and rules live in a SQLite database at `~/.bankparser/bankparser.db`. The database is created automatically on first run with ~22 categories and ~80 rules pre-seeded.
+Categories and rules live in a SQLite database at `~/.bankparser/bankparser.db`. The database is created automatically on first run with 23 categories and no rules. Create rules from the interactive prompt during `bankparse parse` or with `bankparse rules add`.
 
 ```bash
 # List all categories
@@ -176,7 +174,7 @@ SQLite at `~/.bankparser/bankparser.db` with two tables:
 - **`categories`**: name (unique), parent_name, icon
 - **`category_rules`**: pattern, category_name, bank (`*` = all), priority (higher = checked first)
 
-Seeded on first run with ~22 categories (Shopping, Food & Dining, Groceries, Transportation, Subscriptions, etc.) and ~80 rules for common Mexican merchants and bank-specific patterns.
+Seeded on first run with 23 categories (Shopping, Food & Dining, Groceries, Transportation, Subscriptions, etc.) and no rules. Rules are created from the interactive prompt during `bankparse parse` or with `bankparse rules add`.
 
 ## Project Structure
 
@@ -406,19 +404,14 @@ def create_default_registry() -> ParserRegistry:
 
 ### Step 4: Add bank-specific categorization rules
 
-In `src/bankparser/database.py`, add rules to `DEFAULT_RULES`:
+Add rules to your local database with `bankparse rules add <pattern> <category> --bank mybank`. The category must already exist; use `bankparse categories list` to see the available names.
 
-```python
-DEFAULT_RULES = [
-    # ... existing rules ...
-
-    # MyBank-specific
-    ("PAGO DOMICILIADO", "Payment", "mybank", 100),
-    ("COMISION MENSUAL", "Fees", "mybank", 100),
-]
+```bash
+bankparse rules add "SUPERMERCADO" "Groceries" --bank mybank
+bankparse rules add "COMISION MENSUAL" "Fees" --bank mybank --priority 100
 ```
 
-Note: these only apply to new databases. Existing users must add rules manually via the CLI.
+These commands work for both new and existing databases. No rules are pre-seeded. The interactive prompt during `bankparse parse` also creates rules, shared across banks; use `--bank mybank` with `rules add` for bank-specific rules.
 
 ### Step 5: Write tests
 
@@ -637,7 +630,7 @@ Then adjust the regex patterns in the corresponding parser file.
 
 - Amex, BBVA, HSBC Mexico TDC parsers
 - Generic, Sure, Monarch export formats
-- SQLite-backed categorization with ~80 pre-seeded rules
+- SQLite-backed categorization with 23 seeded categories and no pre-seeded rules; create rules from the interactive prompt during `bankparse parse` or with `bankparse rules add`
 - CLI with parse, categories, rules, info commands
 - OCR support for HSBC CID-encoded PDFs
 - Robust error handling (graceful amount parsing, OCR dependency guard, DB integrity)
@@ -650,14 +643,10 @@ Then adjust the regex patterns in the corresponding parser file.
 - Replace module-level exporter dict with instance-based registry (matches parser pattern)
 
 **Test coverage**
-- CLI tests with Click's `CliRunner`
-- `ParserRegistry` unit tests (auto-detection, error paths)
-- End-to-end integration test (Parser → Categorizer → Exporter)
-- Edge case coverage for `parse_mx_amount`, `Categorizer` fallthrough
+- Expand edge case coverage for `parse_mx_amount`
 
 **Database**
 - Schema versioning for safe migrations
-- Incremental seed data (new rules in updates reach existing users)
 - In-memory rule cache (avoid re-querying SQLite per transaction)
 
 **New banks**

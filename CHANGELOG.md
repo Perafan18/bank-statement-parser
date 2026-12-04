@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Documentation
+
+- Corrected the claim that categorization rules are pre-seeded, including the 0.1.0 entry: a fresh database has 23 categories and no rules. Create rules from the interactive prompt during `bankparse parse` or with `bankparse rules add`.
+
 ### Added
 
 - `InstallmentPlan` and `ParseResult.installment_plans` (empty by default) expose BBVA deferred purchase dates, descriptions, original amounts, pending balances, required payments, installment numbers, annual rates, and period interest/tax when present. Plans are not exported to CSV.
@@ -35,7 +39,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 - **Parsers:** Amex Mexico, BBVA Mexico TDC, HSBC Mexico TDC (OCR-based)
 - **Export formats:** Generic (all fields), Sure/Maybe Finance, Monarch Money
-- **Categorization:** SQLite-backed with 22 categories and 80+ pre-seeded rules
+- **Categorization:** SQLite-backed with 23 seeded categories and no pre-seeded rules; create rules from the interactive prompt during `bankparse parse` or with `bankparse rules add`
 - **CLI:** `bankparse parse`, `categories`, `rules`, `info` commands
 - **OCR support:** HSBC CID-encoded PDFs via pytesseract + pdf2image
 - **Multi-cardholder:** Amex statements distinguish titular vs additional

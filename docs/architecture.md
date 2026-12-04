@@ -48,7 +48,7 @@ SQLite en `~/.bankparser/bankparser.db` con dos tablas:
 - **`categories`**: name (unico), parent_name, icon
 - **`category_rules`**: pattern, category_name, bank (`*` = todos), priority (mayor = se revisa primero)
 
-Se inicializa en la primera ejecucion con ~22 categorias (Shopping, Food & Dining, Groceries, Transportation, Subscriptions, etc.) y ~80 reglas para comercios mexicanos comunes y patrones especificos por banco.
+Se inicializa en la primera ejecucion con 23 categorias (Shopping, Food & Dining, Groceries, Transportation, Subscriptions, etc.) y ninguna regla. Las reglas se crean desde el prompt interactivo de `bankparse parse` o con `bankparse rules add`.
 
 ## Estructura del proyecto
 

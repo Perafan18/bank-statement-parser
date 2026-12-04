@@ -5,6 +5,9 @@ site_author: Pedro Perafan
 repo_url: https://github.com/Perafan18/bank-statement-parser
 repo_name: Perafan18/bank-statement-parser
 
+exclude_docs: |
+  plans/
+
 theme:
   name: material
   palette:

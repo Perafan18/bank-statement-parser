@@ -29,7 +29,7 @@ En BBVA, el CSV incluye las mensualidades registradas en la sección regular. La
 
 ## Gestion de categorias
 
-Las categorias y reglas viven en una base de datos SQLite en `~/.bankparser/bankparser.db`. La base de datos se crea automaticamente en la primera ejecucion con ~22 categorias y ~80 reglas pre-configuradas.
+Las categorias y reglas viven en una base de datos SQLite en `~/.bankparser/bankparser.db`. La base de datos se crea automaticamente en la primera ejecucion con 23 categorias y ninguna regla. Crea reglas desde el prompt interactivo de `bankparse parse` o con `bankparse rules add`.
 
 ```bash
 # Listar todas las categorias
