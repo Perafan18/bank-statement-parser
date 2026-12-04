@@ -748,15 +748,14 @@ def _render_page_image(lines: list[str], tmp_dir: Path) -> Path:
     return png_path
 
 
-def main() -> None:
+def generate_pdf(output: Path) -> None:
     """Generate the HSBC image-based PDF fixture."""
     import tempfile as _tempfile
 
     from reportlab.lib.units import inch
     from reportlab.pdfgen import canvas as canvas_mod
 
-    PDFS_DIR.mkdir(parents=True, exist_ok=True)
-    output = PDFS_DIR / "hsbc_jan_2026.pdf"
+    output.parent.mkdir(parents=True, exist_ok=True)
 
     pages = _build_page_lines()
 
@@ -786,8 +785,13 @@ def main() -> None:
             )
 
     c.save()
+
+
+def main() -> None:
+    output = PDFS_DIR / "hsbc_jan_2026.pdf"
+    generate_pdf(output)
     print(f"Generated: {output}")
-    print(f"  Pages: {len(pages)}")
+    print(f"  Pages: {len(_build_page_lines())}")
     print(f"  Transactions: {len(TRANSACTIONS)}")
 
 

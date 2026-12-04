@@ -22,6 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 
+- PDF integration tests generate fresh temporary fixtures per bank and session, validate exact cent totals and reconciliation, and skip HSBC only for missing OCR Python packages or Tesseract. CI installs OCR dependencies and tests Python 3.14. CLI tests isolate the default database and verify CSV categories and filters; obsolete private-file Amex tests were removed.
 - HSBC description cleanup preserves merchant names ending in A and removes only a separate trailing A OCR token, in both regular and split-amount transactions.
 - BBVA and HSBC purchases marked SIN INTERESES or S/INTERESES remain charges, so `--no-fees` keeps interest-free promotions.
 - BBVA refunds are classified as credits; only card payments receive the Payment category and are excluded by `--charges-only`. MSI adjustments retain their type.

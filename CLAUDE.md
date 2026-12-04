@@ -88,6 +88,6 @@ Key modules in `src/bankparser/`:
 - Regex patterns as class-level UPPERCASE compiled constants
 - Spanish date/number parsing helpers in `BaseParser` (Mexican bank formats)
 - Tests use pytest fixtures (`tmp_db`, `sample_transactions` in conftest.py)
-- Tests use inline text fixtures (mock `extract_text_from_pdf`), not real PDFs
+- Tests use inline text fixtures plus synthetic PDFs generated per bank and test session in pytest temporary directories; HSBC PDF tests require the `ocr` extra and Tesseract with Spanish language data (`tesseract-ocr`, `tesseract-ocr-spa`, `poppler-utils` on Ubuntu/Debian)
 - Ruff for linting/formatting, mypy for type checking (config in pyproject.toml)
 - Line length: 100 chars (ruff). Tests exempt from E501.

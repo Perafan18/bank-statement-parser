@@ -551,6 +551,22 @@ It will automatically appear in `bankparse parse --format` options.
 
 ## Running Tests
 
+Install the test dependencies with `pip install -e ".[dev,ocr]"`. Integration tests
+create synthetic PDFs from the current generators once per bank per pytest session
+in temporary directories. No private statements or pre-generated files in
+`tests/fixtures/pdfs/` are needed or reused. Tests also isolate HOME and the default
+SQLite database in temporary directories.
+
+The HSBC PDF tests exercise real OCR. On Ubuntu/Debian, install the system packages:
+
+```bash
+sudo apt-get install tesseract-ocr tesseract-ocr-spa poppler-utils
+```
+
+HSBC PDF tests skip with a reason identifying missing OCR Python packages or the
+`tesseract` executable. With those dependencies installed, they run alongside the
+Amex and BBVA PDF tests in CI on Python 3.10–3.14.
+
 ```bash
 # All tests
 pytest

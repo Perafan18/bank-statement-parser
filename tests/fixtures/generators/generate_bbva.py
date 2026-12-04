@@ -946,12 +946,11 @@ def write_msi_con_section(w: PDFWriter) -> None:
 # ---------------------------------------------------------------------------
 
 
-def main() -> None:
+def generate_pdf(output: Path) -> None:
     from reportlab.lib.pagesizes import letter
     from reportlab.pdfgen import canvas as canvas_mod
 
-    PDFS_DIR.mkdir(exist_ok=True)
-    output = PDFS_DIR / "bbva_jan_2026.pdf"
+    output.parent.mkdir(parents=True, exist_ok=True)
 
     page_w, page_h = letter
     c = canvas_mod.Canvas(str(output), pagesize=letter)
@@ -964,6 +963,11 @@ def main() -> None:
     write_msi_con_section(w)
 
     c.save()
+
+
+def main() -> None:
+    output = PDFS_DIR / "bbva_jan_2026.pdf"
+    generate_pdf(output)
     print(f"Generated: {output}")
 
 

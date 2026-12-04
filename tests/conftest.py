@@ -3,11 +3,52 @@
 from __future__ import annotations
 
 from datetime import date
+from pathlib import Path
 
 import pytest
 
+from bankparser import database
 from bankparser.database import Database
 from bankparser.models import Transaction, TransactionType
+
+
+@pytest.fixture(autouse=True)
+def isolated_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep HOME and the import-time database default inside pytest's temp directory."""
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setattr(database, "DEFAULT_DB_PATH", home / ".bankparser" / "bankparser.db")
+
+
+@pytest.fixture(scope="session")
+def amex_pdf(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Generate the current AMEX statement once, only when requested."""
+    from tests.fixtures.generators.generate_amex import generate_pdf
+
+    output = tmp_path_factory.mktemp("amex") / "amex_dec_jan_2026.pdf"
+    generate_pdf(output)
+    return output
+
+
+@pytest.fixture(scope="session")
+def bbva_pdf(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Generate the current BBVA statement once, only when requested."""
+    from tests.fixtures.generators.generate_bbva import generate_pdf
+
+    output = tmp_path_factory.mktemp("bbva") / "bbva_jan_2026.pdf"
+    generate_pdf(output)
+    return output
+
+
+@pytest.fixture(scope="session")
+def hsbc_pdf(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Generate the current HSBC statement once, only when requested."""
+    from tests.fixtures.generators.generate_hsbc import generate_pdf
+
+    output = tmp_path_factory.mktemp("hsbc") / "hsbc_jan_2026.pdf"
+    generate_pdf(output)
+    return output
 
 
 @pytest.fixture

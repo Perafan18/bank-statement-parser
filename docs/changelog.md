@@ -22,6 +22,7 @@ El formato esta basado en [Keep a Changelog](https://keepachangelog.com/).
 
 ### Corregido
 
+- Los tests PDF generan fixtures temporales nuevos por banco y sesión, validan totales exactos en centavos y conciliación, y omiten HSBC sólo si faltan paquetes Python de OCR o Tesseract. CI instala OCR y prueba Python 3.14. Los tests del CLI aíslan la base predeterminada y verifican categorías y filtros del CSV; se eliminaron los tests Amex que dependían de un archivo privado.
 - La limpieza de descripciones HSBC conserva la A final de los comercios y elimina sólo una A separada como ruido OCR, tanto en movimientos regulares como con monto separado.
 - Las compras BBVA y HSBC con SIN INTERESES o S/INTERESES conservan el tipo cargo; `--no-fees` mantiene las promociones sin intereses.
 - Los reembolsos BBVA se clasifican como créditos; sólo los pagos a la tarjeta reciben la categoría Payment y se excluyen con `--charges-only`. Los ajustes MSI conservan su tipo.
