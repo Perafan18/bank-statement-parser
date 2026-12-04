@@ -25,9 +25,11 @@ bankparse parse statement.pdf --no-msi
 bankparse parse statement.pdf --cardholder garcia
 ```
 
+En BBVA, el CSV incluye las mensualidades registradas en la sección regular. Las tablas de compras diferidas sin/con intereses son metadatos de planes disponibles en `ParseResult.installment_plans`; sus montos originales, saldos y pagos requeridos no se exportan a CSV.
+
 ## Gestion de categorias
 
-Las categorias y reglas viven en una base de datos SQLite en `~/.bankparser/bankparser.db`. La base de datos se crea automaticamente en la primera ejecucion con ~22 categorias y ~80 reglas pre-configuradas.
+Las categorias y reglas viven en una base de datos SQLite en `~/.bankparser/bankparser.db`. La base de datos se crea automaticamente en la primera ejecucion con 23 categorias y ninguna regla. Crea reglas desde el prompt interactivo de `bankparse parse` o con `bankparse rules add`.
 
 ```bash
 # Listar todas las categorias
@@ -74,8 +76,10 @@ Las transacciones se categorizan en este orden:
 
 ### Convencion de montos
 
-- **Cargos** son montos positivos (ej. `499.00`)
-- **Pagos y creditos** son montos negativos (ej. `-10000.00`)
+- **`generic`** conserva la convencion interna: cargos positivos (ej. `499.00`) y pagos y reembolsos/creditos negativos (ej. `-10000.00`).
+- **`sure` y `monarch`** exportan cargos negativos (ej. `-499.00`) y pagos y reembolsos/creditos positivos (ej. `10000.00`).
+- La configuracion predeterminada de importacion de Sure, `signage_convention = "inflows_positive"`, funciona tal cual; no necesitas ajustar los signos.
+- Los montos cero se exportan como `0.00`, nunca `-0.00`. Los montos originales en moneda extranjera dentro de las notas conservan su valor sin signo.
 - Todos los montos estan en MXN a menos que `original_currency` este definido
 
 ## Depurar un estado de cuenta

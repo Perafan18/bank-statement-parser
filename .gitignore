@@ -15,5 +15,5 @@ venv/
 
 # Project
 *.pdf
-transactions.csv
+*.csv
 /docs/plans/

@@ -511,3 +511,84 @@ class TestHSBCForeignNoAmount:
         line = "MONEDA EXTRANJERA: 10.00 USD TC: 20.00000"
         tx = parser._parse_foreign_tx(line, "STORE")
         assert tx is None
+
+
+@pytest.mark.parametrize(
+    "description, indicator, amount, tx_type",
+    [
+        ("MERPAGO*TIENDA", "", 100.0, TransactionType.CHARGE),
+        ("MERCADO PAGO*ZAPATERIA", "", 100.0, TransactionType.CHARGE),
+        ("PAGODA RESTAURANTE", "", 100.0, TransactionType.CHARGE),
+        ("SUPAGO GRACIAS", "", -100.0, TransactionType.PAYMENT),
+        ("SU PAGO", "", -100.0, TransactionType.PAYMENT),
+        ("PAGO TDC", "", -100.0, TransactionType.PAYMENT),
+        ("MERPAGO*TIENDA", "|-]", -100.0, TransactionType.CREDIT),
+        ("MERCADO PAGO*TIENDA", "||", -100.0, TransactionType.CREDIT),
+        ("SUPAGO GRACIAS", "|+|", 100.0, TransactionType.CHARGE),
+    ],
+)
+def test_split_amount_type_and_sign(description, indicator, amount, tx_type):
+    lines = [
+        "CARGOS, ABONOS Y COMPRAS REGULARES",
+        f"10-Ene-2026 11-Ene-2026 {description} {indicator}",
+        "",
+        "$100.00",
+    ]
+    txs = HSBCParser()._parse_transactions(lines, [])
+    assert len(txs) == 1
+    assert (txs[0].tx_type, txs[0].amount) == (tx_type, amount)
+
+
+@pytest.mark.parametrize(
+    "indicator, original, rate, printed, amount, tx_type",
+    [
+        ("|+|", "10.00", "20.00", "200.00", 200.0, TransactionType.CHARGE),
+        ("|-]", "10.00", "20.00", "200.00", -200.0, TransactionType.CREDIT),
+        ("||", "10.00", "20.00", "200.00", -200.0, TransactionType.CREDIT),
+        ("|- |", "10.00", "20.00", "900.00", -200.0, TransactionType.CREDIT),
+        ("A", "10.00", "20.00", "200.00", 200.0, TransactionType.CHARGE),
+        ("-", "10.00", "20.00", "200.00", -200.0, TransactionType.CREDIT),
+        ("|+|", "0.00", "20.00", "200.00", 200.0, TransactionType.CHARGE),
+        ("|-]", "10.00", "0.00", "200.00", -200.0, TransactionType.CREDIT),
+        ("|+|", "0.00", "0.00", "0.00", 0.0, TransactionType.CHARGE),
+    ],
+)
+def test_foreign_amount_type_and_sign(indicator, original, rate, printed, amount, tx_type):
+    lines = [
+        "CARGOS, ABONOS Y COMPRAS REGULARES",
+        "FOREIGN STORE",
+        f"10-Ene-2026 11-Ene-2026 MONEDA EXTRANJERA: {original} USD TC: {rate} "
+        f"DEL 10 DE ENERO {indicator} ${printed}",
+    ]
+    txs = HSBCParser()._parse_transactions(lines, [])
+    assert len(txs) == 1
+    tx = txs[0]
+    assert (tx.tx_type, tx.amount) == (tx_type, amount)
+    assert tx.description == "FOREIGN STORE"
+    assert tx.original_currency == "USD"
+    assert tx.original_amount == float(original)
+    assert tx.exchange_rate == float(rate)
+
+
+@pytest.mark.parametrize("split_amount", [False, True])
+@pytest.mark.parametrize(
+    "raw_description, description",
+    [
+        ("TIENDA LA ROSA", "TIENDA LA ROSA"),
+        ("FARMACIA GUADALAJARA |+|", "FARMACIA GUADALAJARA"),
+        ("TIENDA LA ROSA A", "TIENDA LA ROSA"),
+    ],
+)
+def test_description_preserves_final_a_and_removes_separate_noise(
+    split_amount: bool, raw_description: str, description: str
+) -> None:
+    line = f"10-Ene-2026 11-Ene-2026 {raw_description}"
+    lines = ["CARGOS, ABONOS Y COMPRAS REGULARES"]
+    lines.extend([line, "$100.00"] if split_amount else [f"{line} $100.00"])
+    txs = HSBCParser()._parse_transactions(lines, [])
+    assert len(txs) == 1
+    assert (txs[0].description, txs[0].amount, txs[0].tx_type) == (
+        description,
+        100.0,
+        TransactionType.CHARGE,
+    )

@@ -18,8 +18,15 @@ import re
 from datetime import date
 from pathlib import Path
 
-from bankparser.models import ParseResult, StatementInfo, Transaction, TransactionType
+from bankparser.models import (
+    InstallmentPlan,
+    ParseResult,
+    StatementInfo,
+    Transaction,
+    TransactionType,
+)
 from bankparser.parsers.base import BaseParser
+from bankparser.parsers.keywords import is_card_payment, is_interest, is_tax
 
 # BBVA uses abbreviated months in some formats
 MONTHS_ABBREV = {
@@ -62,6 +69,8 @@ class BBVAParser(BaseParser):
     # Foreign currency continuation line
     # e.g. "USD $100.45 TIPO DE CAMBIO $17.99"
     FOREIGN_RE = re.compile(r"^\s*([A-Z]{3})\s+\$([\d,]+\.\d{2})\s+TIPO DE CAMBIO\s+\$([\d,.]+)")
+
+    TOTAL_RE = re.compile(r"^TOTAL\s+(CARGOS|ABONOS)\s+-?\$\s*([\d,]+\.\d{2})")
 
     # Installment prefix in description: "03 DE 03 TIENDA GRANDE"
     INSTALLMENT_RE = re.compile(r"^(\d{2}\s+DE\s+\d{2,3})\s+(.+)")
@@ -106,14 +115,20 @@ class BBVAParser(BaseParser):
             all_lines.extend(text.split("\n"))
 
         transactions = self._parse_regular_section(all_lines)
-        transactions.extend(self._parse_msi_section(all_lines))
+        result = ParseResult(
+            info=info,
+            transactions=transactions,
+            warnings=warnings,
+            installment_plans=self._parse_msi_section(all_lines),
+        )
+        self._reconcile_totals(result, all_lines, self.TOTAL_RE)
 
         # Propagate cardholder from statement info to all transactions
         if info.cardholder:
             for tx in transactions:
                 tx.cardholder = info.cardholder
 
-        return ParseResult(info=info, transactions=transactions, warnings=warnings)
+        return result
 
     # ── Info extraction ───────────────────────────────────────────────────────
 
@@ -249,14 +264,14 @@ class BBVAParser(BaseParser):
 
         return transactions
 
-    def _parse_msi_section(self, lines: list[str]) -> list[Transaction]:
+    def _parse_msi_section(self, lines: list[str]) -> list[InstallmentPlan]:
         """Parse the MSI (Meses sin intereses) sections.
 
         Finds both 'MESES SIN INTERESES' and 'MESES CON INTERESES' section
-        headers and parses the transaction rows within each section.
+        headers and parses plan metadata, without creating transactions.
         Skips table header lines and continuation lines (e.g. '36 M.').
         """
-        transactions: list[Transaction] = []
+        plans: list[InstallmentPlan] = []
 
         # Track which section we are currently in: None, "sin", or "con"
         current_section: str | None = None
@@ -284,16 +299,19 @@ class BBVAParser(BaseParser):
             if current_section == "con":
                 match = self.MSI_CON_RE.match(stripped)
                 if match:
-                    tx = Transaction(
+                    plan = InstallmentPlan(
                         date=self._parse_bbva_date(match.group(1)),
                         description=match.group(2).strip(),
-                        amount=self.parse_mx_amount(match.group(3)),
-                        currency="MXN",
-                        bank=self.bank_name,
-                        tx_type=TransactionType.MSI,
+                        original_amount=self.parse_mx_amount(match.group(3)),
+                        pending_balance=self.parse_mx_amount(match.group(4)),
+                        period_interest=self.parse_mx_amount(match.group(5)),
+                        period_tax=self.parse_mx_amount(match.group(6)),
+                        required_payment=self.parse_mx_amount(match.group(7)),
                         installment=match.group(8),
+                        annual_rate=float(match.group(9).rstrip("%")),
+                        with_interest=True,
                     )
-                    transactions.append(tx)
+                    plans.append(plan)
                 # Non-matching lines (table headers, continuation lines like "36 M.")
                 # are simply skipped
                 continue
@@ -301,44 +319,27 @@ class BBVAParser(BaseParser):
             if current_section == "sin":
                 match = self.MSI_SIN_RE.match(stripped)
                 if match:
-                    tx = Transaction(
+                    plan = InstallmentPlan(
                         date=self._parse_bbva_date(match.group(1)),
                         description=match.group(2).strip(),
-                        amount=self.parse_mx_amount(match.group(3)),
-                        currency="MXN",
-                        bank=self.bank_name,
-                        tx_type=TransactionType.MSI,
+                        original_amount=self.parse_mx_amount(match.group(3)),
+                        pending_balance=self.parse_mx_amount(match.group(4)),
+                        required_payment=self.parse_mx_amount(match.group(5)),
                         installment=match.group(6),
+                        annual_rate=float(match.group(7).rstrip("%")),
+                        with_interest=False,
                     )
-                    transactions.append(tx)
+                    plans.append(plan)
                 continue
 
-        return transactions
+        return plans
 
     def _classify(self, description: str, is_minus: bool, installment: str = "") -> TransactionType:
-        """Classify a transaction based on its description and sign.
-
-        Rules (checked in order, more specific patterns first):
-        - "BMOVIL.PAGO TDC" or minus-sign + "PAGO" -> PAYMENT
-        - "CONTRATACION BENEFICIOS" -> FEE
-        - "ABONO FINANC. COMPRAS" or "ALTA PARA MESES S/INTERESES" -> MSI_ADJUSTMENT
-        - "INTERES" in description -> INTEREST
-        - "XX DE YY EFECTIVO INMEDIATO" or installment prefix -> MSI
-        - Minus sign (not already classified) -> PAYMENT
-        - Plus sign -> CHARGE
-        """
+        """Classify payments, MSI adjustments, refunds, then positive charge types."""
         desc = description.upper()
 
-        # Payment: BMOVIL.PAGO TDC or any minus-sign with PAGO
-        if "BMOVIL.PAGO TDC" in desc:
+        if is_minus and is_card_payment(desc):
             return TransactionType.PAYMENT
-        if is_minus and "PAGO" in desc:
-            return TransactionType.PAYMENT
-
-        # Fee: CONTRATACION BENEFICIOS (before INTEREST, since some fees
-        # may contain "intereses" in a different context)
-        if "CONTRATACION BENEFICIOS" in desc:
-            return TransactionType.FEE
 
         # MSI Adjustment: ABONO FINANC. COMPRAS, ALTA PARA MESES S/INTERESES
         # Must be checked before INTEREST because "S/INTERESES" contains "INTERES"
@@ -347,13 +348,19 @@ class BBVAParser(BaseParser):
         if "ALTA PARA MESES S/INTERESES" in desc:
             return TransactionType.MSI_ADJUSTMENT
 
+        if is_minus:
+            return TransactionType.CREDIT
+
+        if "CONTRATACION BENEFICIOS" in desc:
+            return TransactionType.FEE
+
         # Tax: IVA on fees/interest (before INTEREST, since "IVA DE INTERESES"
         # contains "INTERES" but should be classified as TAX)
-        if desc.startswith("IVA"):
+        if is_tax(desc):
             return TransactionType.TAX
 
         # Interest: * INTERESES EFI * or anything with INTERES
-        if "INTERES" in desc:
+        if is_interest(desc):
             return TransactionType.INTEREST
 
         # MSI: installment pattern (XX DE YY) in description
@@ -361,10 +368,6 @@ class BBVAParser(BaseParser):
             return TransactionType.MSI
         if re.search(r"\d{2}\s+DE\s+\d{2,3}\s+EFECTIVO INMEDIATO", desc):
             return TransactionType.MSI
-
-        # Remaining minus-sign transactions
-        if is_minus:
-            return TransactionType.PAYMENT
 
         return TransactionType.CHARGE
 

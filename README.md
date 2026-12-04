@@ -1,8 +1,6 @@
 # Bank Statement Parser
 
 [![CI](https://github.com/Perafan18/bank-statement-parser/actions/workflows/ci.yml/badge.svg)](https://github.com/Perafan18/bank-statement-parser/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/bankparser)](https://pypi.org/project/bankparser/)
-[![Python](https://img.shields.io/pypi/pyversions/bankparser)](https://pypi.org/project/bankparser/)
 [![License](https://img.shields.io/github/license/Perafan18/bank-statement-parser)](LICENSE)
 [![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-blue)](https://Perafan18.github.io/bank-statement-parser/)
 
@@ -13,9 +11,9 @@ Monarch Money, and others.
 ## Features
 
 - **Multi-bank support**: Amex, BBVA, HSBC Mexico with auto-detection
-- **Smart categorization**: SQLite-backed rules with priority, bank-specific patterns, and ~80 pre-seeded rules
+- **Smart categorization**: 23 seeded categories and SQLite-backed rules with priority and bank-specific patterns; no rules are pre-seeded. Create rules from the interactive prompt during `bankparse parse` or with `bankparse rules add`.
 - **Multiple export formats**: Generic (all fields), Sure/Maybe Finance, Monarch Money
-- **MSI tracking**: Installment info preserved (cargo X de Y), both "sin intereses" and "con intereses"
+- **Installment tracking**: Posted installments retain their installment number (cargo X de Y). BBVA deferred purchase tables (sin/con intereses) are stored separately as plans, never CSV transactions.
 - **Foreign currency**: Original amount, currency code, and exchange rate preserved
 - **Multi-cardholder**: Distinguishes titular vs additional cardholders (Amex)
 - **Filtering**: By cardholder, transaction type, fees, MSI, charges-only
@@ -73,7 +71,7 @@ bankparse parse statement.pdf --cardholder garcia
 
 ## Category Management
 
-Categories and rules live in a SQLite database at `~/.bankparser/bankparser.db`. The database is created automatically on first run with ~22 categories and ~80 rules pre-seeded.
+Categories and rules live in a SQLite database at `~/.bankparser/bankparser.db`. The database is created automatically on first run with 23 categories and no rules. Create rules from the interactive prompt during `bankparse parse` or with `bankparse rules add`.
 
 ```bash
 # List all categories
@@ -120,8 +118,10 @@ Transactions are categorized in this order:
 
 ### Amount conventions
 
-- **Charges** are positive amounts (e.g. `499.00`)
-- **Payments and credits** are negative amounts (e.g. `-10000.00`)
+- **`generic`** preserves the internal convention: charges are positive (e.g. `499.00`), and payments and refunds/credits are negative (e.g. `-10000.00`).
+- **`sure` and `monarch`** use negative amounts for charges (e.g. `-499.00`) and positive amounts for payments and refunds/credits (e.g. `10000.00`).
+- Sure's default import setting, `signage_convention = "inflows_positive"`, works as-is; no sign adjustment is needed.
+- Zero amounts are exported as `0.00`, never `-0.00`. Original foreign-currency amounts in notes remain unsigned.
 - All amounts are in MXN unless `original_currency` is set
 
 ## Architecture
@@ -143,7 +143,9 @@ PDF ──→ Parser (auto-detect) ──→ ParseResult ──→ Categorizer �
 | `Transaction` | A single transaction. Every parser produces these, every exporter consumes them. Fields: date, description, amount, currency, bank, cardholder, tx_type, category, installment, reference, original_amount, original_currency, exchange_rate, tags |
 | `TransactionType` | Enum: `CHARGE`, `PAYMENT`, `CREDIT`, `FEE`, `INTEREST`, `TAX`, `MSI`, `MSI_ADJUSTMENT`, `TRANSFER` |
 | `StatementInfo` | Statement metadata: bank, account_number, cardholder, period dates, balances |
-| `ParseResult` | Container: `info` (StatementInfo) + `transactions` (list) + `warnings` (list) |
+| `ReconciliationCheck` | Printed total (`expected`) versus parsed total (`actual`), with `label`, `difference` (statement minus parsed), and `ok`; compared in whole cents |
+| `InstallmentPlan` | BBVA plan metadata: date, description, original_amount, pending_balance, required_payment, installment, annual_rate (percentage points), with_interest, optional period_interest and period_tax. Amounts are in MXN; plans are never exported to CSV. |
+| `ParseResult` | Container: `info` (StatementInfo) + `transactions` (list) + `warnings` (list) + `checks` (list of ReconciliationCheck, empty when totals are absent) + `installment_plans` (list of InstallmentPlan, empty by default) |
 
 ### Parsers (`parsers/`)
 
@@ -152,7 +154,7 @@ Registry pattern with auto-detection. Each parser extends `BaseParser`:
 | Parser | Bank | Text extraction | Notes |
 |--------|------|-----------------|-------|
 | `AmexParser` | American Express Mexico | pdfplumber | Multi-cardholder, MSI, foreign currency (USD), RFC references |
-| `BBVAParser` | BBVA Mexico (Bancomer) TDC | pdfplumber | Two-section parsing (regular + MSI sin/con intereses), `+/-` sign convention |
+| `BBVAParser` | BBVA Mexico (Bancomer) TDC | pdfplumber | Regular transactions plus separate installment plans (sin/con intereses), `+/-` sign convention |
 | `HSBCParser` | HSBC Mexico TDC | OCR (pytesseract) | CID-encoded fonts require OCR, extensive artifact cleanup |
 
 ### Exporters (`exporters/`)
@@ -172,7 +174,7 @@ SQLite at `~/.bankparser/bankparser.db` with two tables:
 - **`categories`**: name (unique), parent_name, icon
 - **`category_rules`**: pattern, category_name, bank (`*` = all), priority (higher = checked first)
 
-Seeded on first run with ~22 categories (Shopping, Food & Dining, Groceries, Transportation, Subscriptions, etc.) and ~80 rules for common Mexican merchants and bank-specific patterns.
+Seeded on first run with 23 categories (Shopping, Food & Dining, Groceries, Transportation, Subscriptions, etc.) and no rules. Rules are created from the interactive prompt during `bankparse parse` or with `bankparse rules add`.
 
 ## Project Structure
 
@@ -402,19 +404,14 @@ def create_default_registry() -> ParserRegistry:
 
 ### Step 4: Add bank-specific categorization rules
 
-In `src/bankparser/database.py`, add rules to `DEFAULT_RULES`:
+Add rules to your local database with `bankparse rules add <pattern> <category> --bank mybank`. The category must already exist; use `bankparse categories list` to see the available names.
 
-```python
-DEFAULT_RULES = [
-    # ... existing rules ...
-
-    # MyBank-specific
-    ("PAGO DOMICILIADO", "Payment", "mybank", 100),
-    ("COMISION MENSUAL", "Fees", "mybank", 100),
-]
+```bash
+bankparse rules add "SUPERMERCADO" "Groceries" --bank mybank
+bankparse rules add "COMISION MENSUAL" "Fees" --bank mybank --priority 100
 ```
 
-Note: these only apply to new databases. Existing users must add rules manually via the CLI.
+These commands work for both new and existing databases. No rules are pre-seeded. The interactive prompt during `bankparse parse` also creates rules, shared across banks; use `--bank mybank` with `rules add` for bank-specific rules.
 
 ### Step 5: Write tests
 
@@ -495,7 +492,7 @@ bankparse parse samples/mybank/statement.pdf --bank mybank
 - **Dates**: `DD de Mes` (Amex), `DD-mmm-YYYY` (BBVA/HSBC), `DD/MM/YYYY`
 - **Amounts**: Always `$X,XXX.XX` format with comma thousands separator
 - **Credits/payments**: Indicated by `-` sign, `CR` suffix, or separate column
-- **MSI**: "Meses sin intereses" installments, usually in a separate section
+- **Installments**: BBVA posts monthly installments in the regular section. Separate deferred purchase tables describe plans, including original amounts; they populate `ParseResult.installment_plans` and do not create transactions or CSV rows.
 - **Foreign currency**: Continuation line with original amount, currency code, and exchange rate
 - **IVA**: Tax on fees/interest, usually a separate line item
 
@@ -546,6 +543,22 @@ _EXPORTERS: dict[str, BaseExporter] = {
 It will automatically appear in `bankparse parse --format` options.
 
 ## Running Tests
+
+Install the test dependencies with `pip install -e ".[dev,ocr]"`. Integration tests
+create synthetic PDFs from the current generators once per bank per pytest session
+in temporary directories. No private statements or pre-generated files in
+`tests/fixtures/pdfs/` are needed or reused. Tests also isolate HOME and the default
+SQLite database in temporary directories.
+
+The HSBC PDF tests exercise real OCR. On Ubuntu/Debian, install the system packages:
+
+```bash
+sudo apt-get install tesseract-ocr tesseract-ocr-spa poppler-utils
+```
+
+HSBC PDF tests skip with a reason identifying missing OCR Python packages or the
+`tesseract` executable. With those dependencies installed, they run alongside the
+Amex and BBVA PDF tests in CI on Python 3.10–3.14.
 
 ```bash
 # All tests
@@ -617,7 +630,7 @@ Then adjust the regex patterns in the corresponding parser file.
 
 - Amex, BBVA, HSBC Mexico TDC parsers
 - Generic, Sure, Monarch export formats
-- SQLite-backed categorization with ~80 pre-seeded rules
+- SQLite-backed categorization with 23 seeded categories and no pre-seeded rules; create rules from the interactive prompt during `bankparse parse` or with `bankparse rules add`
 - CLI with parse, categories, rules, info commands
 - OCR support for HSBC CID-encoded PDFs
 - Robust error handling (graceful amount parsing, OCR dependency guard, DB integrity)
@@ -630,14 +643,10 @@ Then adjust the regex patterns in the corresponding parser file.
 - Replace module-level exporter dict with instance-based registry (matches parser pattern)
 
 **Test coverage**
-- CLI tests with Click's `CliRunner`
-- `ParserRegistry` unit tests (auto-detection, error paths)
-- End-to-end integration test (Parser → Categorizer → Exporter)
-- Edge case coverage for `parse_mx_amount`, `Categorizer` fallthrough
+- Expand edge case coverage for `parse_mx_amount`
 
 **Database**
 - Schema versioning for safe migrations
-- Incremental seed data (new rules in updates reach existing users)
 - In-memory rule cache (avoid re-querying SQLite per transaction)
 
 **New banks**

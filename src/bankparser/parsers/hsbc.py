@@ -13,8 +13,10 @@ Foreign currency transactions have a MONEDA EXTRANJERA line:
 OCR artifacts from table borders (|, _, [) are cleaned automatically.
 
 NOTE: OCR quality varies. Dense transaction tables may have amounts
-split to separate lines. The parser extracts what it can reliably
-parse and warns about discrepancies against the statement totals.
+split to separate lines. Printed regular-section cargos/abonos totals,
+when present, are reconciled in whole cents against parsed charges/credits.
+Discrepancies are recorded in ParseResult.checks and warnings; transactions
+are never changed to force a match.
 """
 
 from __future__ import annotations
@@ -26,6 +28,7 @@ from pathlib import Path
 
 from bankparser.models import ParseResult, StatementInfo, Transaction, TransactionType
 from bankparser.parsers.base import BaseParser
+from bankparser.parsers.keywords import is_card_payment, is_interest, is_tax
 
 try:
     import pdf2image  # noqa: F401
@@ -106,6 +109,7 @@ class HSBCParser(BaseParser):
     SECTION_RE = re.compile(r"CARGOS,?\s*ABONOS\s+Y\s+COMPRAS\s+REGULARES")
     TARJETA_RE = re.compile(r"Tarjeta\s+(titular|adicional)\s+(\d+)", re.IGNORECASE)
     TOTAL_RE = re.compile(r"^Total\s*(cargos|abonos)", re.IGNORECASE)
+    TOTAL_AMOUNT_RE = re.compile(r"^Total\s*(cargos|abonos).*?\$\s*([\d,]+\.\d{2})", re.IGNORECASE)
 
     # Lines to skip inside transaction section
     SKIP_PATTERNS = [
@@ -145,7 +149,9 @@ class HSBCParser(BaseParser):
             for tx in transactions:
                 tx.cardholder = info.cardholder
 
-        return ParseResult(info=info, transactions=transactions, warnings=warnings)
+        result = ParseResult(info=info, transactions=transactions, warnings=warnings)
+        self._reconcile_totals(result, all_lines, self.TOTAL_AMOUNT_RE)
+        return result
 
     # ── Info extraction ───────────────────────────────────────────────────────
 
@@ -289,7 +295,10 @@ class HSBCParser(BaseParser):
             # Try transaction line without amount (OCR split)
             no_amt_match = self.TX_NO_AMOUNT_RE.match(stripped)
             if no_amt_match:
-                desc = self._clean_description(no_amt_match.group(3))
+                raw_desc = no_amt_match.group(3)
+                desc = self._clean_description(
+                    self.CARGO_INDICATOR_RE.sub("", self.ABONO_INDICATOR_RE.sub("", raw_desc))
+                )
                 # Look ahead for an amount line
                 j = i + 1
                 while j < len(lines) and not lines[j].strip():
@@ -298,7 +307,9 @@ class HSBCParser(BaseParser):
                     amt_match = self.AMOUNT_LINE_RE.match(lines[j].strip())
                     if amt_match:
                         amount = self.parse_mx_amount(amt_match.group(1))
-                        is_credit = "SUPAGO" in desc.upper() or "PAGO" in desc.upper()
+                        is_credit = bool(self.ABONO_INDICATOR_RE.search(raw_desc)) or (
+                            is_card_payment(desc) and not self.CARGO_INDICATOR_RE.search(raw_desc)
+                        )
                         tx = self._build_transaction_manual(
                             no_amt_match.group(1),
                             desc,
@@ -332,6 +343,8 @@ class HSBCParser(BaseParser):
     #   |-| → credit/abono (OCR reads as |-], |-[, ||)
     # "||" = |-| with middle garbled (|+| reads as 1+1, not ||)
     ABONO_INDICATOR_RE = re.compile(r"[|\[]\s*-\s*[|\[\]]|(?<!\+)\|\|(?!\+)")
+    CARGO_INDICATOR_RE = re.compile(r"\s+[|+\[\]1]*\+[|+\[\]1]*\s*$")
+    FOREIGN_ABONO_RE = re.compile(r"-\s*\$\s*[\d,]+\.\d{2}\s*$")
 
     def _build_transaction(self, match: re.Match, original_line: str) -> Transaction | None:
         """Build a Transaction from a TX_RE match."""
@@ -340,24 +353,12 @@ class HSBCParser(BaseParser):
         description = self._clean_description(raw_description)
         amount_str = match.group(4)
 
-        # Detect credit/abono from description keywords or OCR table indicators
-        # The table has |-| for credits (OCR: |-], ||) and |+| for charges (OCR: 1+1, [+1)
-        is_credit = "SUPAGO" in description.upper()
-        if not is_credit:
-            # Check for minus indicator in the junk between description and amount
-            # Extract the part between description end and amount start
-            # Use raw_description for position lookup (cleaned version may not match)
-            desc_end = (
-                original_line.find(raw_description) + len(raw_description)
-                if raw_description in original_line
-                else -1
-            )
-            if desc_end > 0:
-                junk = original_line[desc_end : original_line.rfind(amount_str)]
-                is_credit = bool(self.ABONO_INDICATOR_RE.search(junk))
-        # Clean trailing "A", "||" or other OCR artifacts from description
-        description = re.sub(r"\s*(?:A|\|{1,2})\s*$", "", description)
-
+        # Explicit table signs take precedence over payment-description inference.
+        # Credits use |-| (OCR: |-], ||); charges use |+| (OCR: 1+1, [+1).
+        junk = original_line[match.end(3) : match.start(4)]
+        is_credit = bool(self.ABONO_INDICATOR_RE.search(junk)) or (
+            is_card_payment(description) and "+" not in junk
+        )
         try:
             tx_date = self._parse_hsbc_date(op_date_str)
         except (ValueError, KeyError):
@@ -426,7 +427,7 @@ class HSBCParser(BaseParser):
         if mxn_match:
             mxn_amount = self.parse_mx_amount(mxn_match.group(1))
             # Sanity check: if >50% off from calculated, use calculated
-            if abs(mxn_amount - expected_mxn) / expected_mxn > 0.5:
+            if expected_mxn and abs(mxn_amount - expected_mxn) / expected_mxn > 0.5:
                 mxn_amount = expected_mxn
         else:
             # OCR garbled the amount (no decimal point), use calculated
@@ -443,14 +444,15 @@ class HSBCParser(BaseParser):
             return None
 
         description = pending_description or f"Foreign purchase ({original_currency})"
+        is_credit = bool(self.ABONO_INDICATOR_RE.search(line) or self.FOREIGN_ABONO_RE.search(line))
 
         return Transaction(
             date=tx_date,
             description=description,
-            amount=mxn_amount,
+            amount=-mxn_amount if is_credit else mxn_amount,
             currency="MXN",
             bank=self.bank_name,
-            tx_type=TransactionType.CHARGE,
+            tx_type=TransactionType.CREDIT if is_credit else TransactionType.CHARGE,
             original_amount=original_amount,
             original_currency=original_currency,
             exchange_rate=exchange_rate,
@@ -464,7 +466,9 @@ class HSBCParser(BaseParser):
         # Remove leading pipe, underscore, bracket artifacts
         desc = re.sub(r"^[_|[\])\s]+", "", desc)
         # Remove trailing underscores and artifacts
-        desc = re.sub(r"[_|]+$", "", desc)
+        desc = re.sub(r"[_|]+\s*$", "", desc)
+        # A is OCR noise only as a separate trailing token, never inside a name.
+        desc = re.sub(r"\s+A\s*$", "", desc)
         # Remove OCR table-border underscores adjacent to spaces
         desc = re.sub(r"\s*_\s+|\s+_\s*", " ", desc)
         # Collapse multiple spaces
@@ -474,22 +478,19 @@ class HSBCParser(BaseParser):
     def _classify(self, description: str, is_credit: bool) -> TransactionType:
         """Classify a transaction based on description and credit flag.
 
-        HSBC payments use "SUPAGO GRACIAS" as description. We match "SUPAGO"
-        specifically and require "PAGO" as a word boundary (not inside
-        "MERPAGO" or "PAGODA").
+        Only credit lines with card-payment descriptions are payments.
+        Tax takes priority over interest for descriptions such as IVA DE INTERESES.
         """
         desc = description.upper()
 
-        if "SUPAGO" in desc:
+        if is_credit and is_card_payment(desc):
             return TransactionType.PAYMENT
-        if re.search(r"\bPAGO\b", desc) or re.search(r"\bABONO\b", desc):
-            return TransactionType.PAYMENT
-        if "INTERES" in desc:
+        if is_tax(desc):
+            return TransactionType.TAX
+        if is_interest(desc):
             return TransactionType.INTEREST
         if any(kw in desc for kw in ["COMISION", "COMISIÓN", "ANUALIDAD"]):
             return TransactionType.FEE
-        if "IVA" in desc:
-            return TransactionType.TAX
         if is_credit:
             return TransactionType.CREDIT
 

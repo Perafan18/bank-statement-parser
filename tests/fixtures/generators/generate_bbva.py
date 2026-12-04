@@ -888,8 +888,10 @@ def write_regular_section(w: PDFWriter) -> None:
             w.write_line(f"                        {_format_foreign_continuation(tx)}")
 
     w.skip_line()
-    w.write_line("TOTAL CARGOS $88,000.00")
-    w.write_line("TOTAL ABONOS -$53,130.48")
+    charges = sum(round(tx["amount"] * 100) for tx in REGULAR_TRANSACTIONS if tx["sign"] == "+")
+    credits = sum(round(tx["amount"] * 100) for tx in REGULAR_TRANSACTIONS if tx["sign"] == "-")
+    w.write_line(f"TOTAL CARGOS ${format_amount(charges / 100)}")
+    w.write_line(f"TOTAL ABONOS -${format_amount(credits / 100)}")
 
 
 def write_msi_sin_section(w: PDFWriter) -> None:
@@ -944,12 +946,11 @@ def write_msi_con_section(w: PDFWriter) -> None:
 # ---------------------------------------------------------------------------
 
 
-def main() -> None:
+def generate_pdf(output: Path) -> None:
     from reportlab.lib.pagesizes import letter
     from reportlab.pdfgen import canvas as canvas_mod
 
-    PDFS_DIR.mkdir(exist_ok=True)
-    output = PDFS_DIR / "bbva_jan_2026.pdf"
+    output.parent.mkdir(parents=True, exist_ok=True)
 
     page_w, page_h = letter
     c = canvas_mod.Canvas(str(output), pagesize=letter)
@@ -962,6 +963,11 @@ def main() -> None:
     write_msi_con_section(w)
 
     c.save()
+
+
+def main() -> None:
+    output = PDFS_DIR / "bbva_jan_2026.pdf"
+    generate_pdf(output)
     print(f"Generated: {output}")
 
 

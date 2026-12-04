@@ -62,7 +62,18 @@ pytest -k "test_classify_payment"         # un test específico
 ruff check src/ tests/                    # lint
 ```
 
-Los tests usan fixtures inline (texto hardcodeado), no PDFs reales. Esto permite que cualquiera los ejecute sin archivos privados. También hay tests de integración con PDFs generados programáticamente en `tests/fixtures/`.
+Los tests combinan fixtures inline con PDFs sintéticos generados desde el código
+actual, una vez por banco y por sesión de pytest, en directorios temporales. No
+necesitas estados privados ni generar archivos previamente: los tests nunca usan
+los PDFs de `tests/fixtures/pdfs/`. HOME y la base SQLite predeterminada también se
+aíslan en directorios temporales.
+
+Instala `pip install -e ".[dev,ocr]"` para ejecutar la suite completa. Los tests PDF
+de HSBC usan OCR real y requieren Tesseract con el idioma español y Poppler
+(`sudo apt-get install tesseract-ocr tesseract-ocr-spa poppler-utils` en
+Ubuntu/Debian). Si faltan paquetes Python de OCR o el ejecutable `tesseract`, esos
+tests se omiten e indican qué dependencia falta. CI instala todo y ejecuta los
+PDFs de los tres bancos en Python 3.10–3.14.
 
 ## Convenciones
 

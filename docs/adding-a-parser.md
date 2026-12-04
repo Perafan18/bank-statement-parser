@@ -189,19 +189,14 @@ def create_default_registry() -> ParserRegistry:
 
 ## Paso 4: Agregar reglas de categorizacion del banco
 
-En `src/bankparser/database.py`, agrega reglas a `DEFAULT_RULES`:
+Agrega reglas a tu base de datos local con `bankparse rules add <pattern> <category> --bank mybank`. La categoria debe existir; usa `bankparse categories list` para ver los nombres disponibles.
 
-```python
-DEFAULT_RULES = [
-    # ... reglas existentes ...
-
-    # Especificas de MyBank
-    ("PAGO DOMICILIADO", "Payment", "mybank", 100),
-    ("COMISION MENSUAL", "Fees", "mybank", 100),
-]
+```bash
+bankparse rules add "SUPERMERCADO" "Groceries" --bank mybank
+bankparse rules add "COMISION MENSUAL" "Fees" --bank mybank --priority 100
 ```
 
-Nota: estas solo aplican a bases de datos nuevas. Usuarios existentes deben agregar reglas manualmente via CLI.
+Estos comandos funcionan con bases de datos nuevas y existentes. No hay reglas pre-configuradas. El prompt interactivo de `bankparse parse` tambien crea reglas compartidas entre bancos; usa `--bank mybank` con `rules add` para crear reglas especificas del banco.
 
 ## Paso 5: Escribir tests
 
@@ -282,6 +277,6 @@ bankparse parse samples/mybank/statement.pdf --bank mybank
 - **Fechas**: `DD de Mes` (Amex), `DD-mmm-YYYY` (BBVA/HSBC), `DD/MM/YYYY`
 - **Montos**: Siempre formato `$X,XXX.XX` con coma como separador de miles
 - **Creditos/pagos**: Indicados por signo `-`, sufijo `CR`, o columna separada
-- **MSI**: Mensualidades "sin intereses", usualmente en seccion separada
+- **Mensualidades**: BBVA registra el cargo mensual en la sección regular. Las tablas de compras diferidas describen planes con sus montos originales; llenan `ParseResult.installment_plans` y no generan movimientos ni filas CSV.
 - **Moneda extranjera**: Linea de continuacion con monto original, codigo de divisa y tipo de cambio
 - **IVA**: Impuesto sobre comisiones/intereses, usualmente en linea separada

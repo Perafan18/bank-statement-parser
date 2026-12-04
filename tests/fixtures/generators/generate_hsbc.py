@@ -686,8 +686,10 @@ def _build_page_lines() -> list[list[str]]:
 
     # Totals
     all_lines.append("")
-    all_lines.append("Total cargos $68,000.00")
-    all_lines.append("Total abonos $34,606.90")
+    charges = sum(round(tx["amount"] * 100) for tx in TRANSACTIONS if not tx.get("is_credit"))
+    credits = sum(round(tx["amount"] * 100) for tx in TRANSACTIONS if tx.get("is_credit"))
+    all_lines.append(f"Total cargos ${format_amount(charges / 100)}")
+    all_lines.append(f"Total abonos ${format_amount(credits / 100)}")
 
     # Split into pages
     pages: list[list[str]] = []
@@ -746,15 +748,14 @@ def _render_page_image(lines: list[str], tmp_dir: Path) -> Path:
     return png_path
 
 
-def main() -> None:
+def generate_pdf(output: Path) -> None:
     """Generate the HSBC image-based PDF fixture."""
     import tempfile as _tempfile
 
     from reportlab.lib.units import inch
     from reportlab.pdfgen import canvas as canvas_mod
 
-    PDFS_DIR.mkdir(parents=True, exist_ok=True)
-    output = PDFS_DIR / "hsbc_jan_2026.pdf"
+    output.parent.mkdir(parents=True, exist_ok=True)
 
     pages = _build_page_lines()
 
@@ -784,8 +785,13 @@ def main() -> None:
             )
 
     c.save()
+
+
+def main() -> None:
+    output = PDFS_DIR / "hsbc_jan_2026.pdf"
+    generate_pdf(output)
     print(f"Generated: {output}")
-    print(f"  Pages: {len(pages)}")
+    print(f"  Pages: {len(_build_page_lines())}")
     print(f"  Transactions: {len(TRANSACTIONS)}")
 
 

@@ -1,6 +1,8 @@
 """Tests for CSV exporters."""
 
 import csv
+from datetime import date
+from pathlib import Path
 
 import pytest
 
@@ -8,6 +10,89 @@ from bankparser.exporters import available_formats, get_exporter
 from bankparser.exporters.generic import GenericExporter
 from bankparser.exporters.monarch import MonarchExporter
 from bankparser.exporters.sure import SureExporter
+from bankparser.models import Transaction, TransactionType
+
+
+class TestAmountConventions:
+    @pytest.mark.parametrize(
+        ("format_name", "amount_header", "expected_amounts"),
+        [
+            ("generic", "amount", ["499.00", "-10000.00", "-125.50"]),
+            ("sure", "amount", ["-499.00", "10000.00", "125.50"]),
+            ("monarch", "Amount", ["-499.00", "10000.00", "125.50"]),
+        ],
+    )
+    def test_charge_payment_and_refund(
+        self,
+        format_name: str,
+        amount_header: str,
+        expected_amounts: list[str],
+        tmp_path: Path,
+    ) -> None:
+        transactions = [
+            Transaction(date(2026, 1, 15), "Purchase", 499.00, tx_type=TransactionType.CHARGE),
+            Transaction(date(2026, 1, 16), "Payment", -10000.00, tx_type=TransactionType.PAYMENT),
+            Transaction(date(2026, 1, 17), "Refund", -125.50, tx_type=TransactionType.CREDIT),
+        ]
+        output = tmp_path / "amounts.csv"
+        get_exporter(format_name).export(transactions, output)
+
+        with open(output) as f:
+            rows = list(csv.DictReader(f))
+        assert [row[amount_header] for row in rows] == expected_amounts
+        assert [tx.amount for tx in transactions] == [499.00, -10000.00, -125.50]
+
+    @pytest.mark.parametrize(
+        ("format_name", "amount_header"),
+        [("generic", "amount"), ("sure", "amount"), ("monarch", "Amount")],
+    )
+    @pytest.mark.parametrize("amount", [0.0, -0.0, 0.004, -0.004])
+    def test_zero_has_no_negative_sign(
+        self, format_name: str, amount_header: str, amount: float, tmp_path: Path
+    ) -> None:
+        output = tmp_path / "zero.csv"
+        tx = Transaction(date(2026, 1, 15), "Zero", amount)
+        get_exporter(format_name).export([tx], output)
+
+        with open(output) as f:
+            row = next(csv.DictReader(f))
+        assert row[amount_header] == "0.00"
+
+    @pytest.mark.parametrize(
+        ("format_name", "notes_header", "expected_notes"),
+        [
+            ("sure", "notes", "USD 35.45 @ 17.76559"),
+            ("monarch", "Notes", "USD 35.45"),
+        ],
+    )
+    @pytest.mark.parametrize(
+        ("amount", "tx_type"),
+        [(629.79, TransactionType.CHARGE), (-629.79, TransactionType.CREDIT)],
+    )
+    def test_original_foreign_amount_stays_unsigned(
+        self,
+        format_name: str,
+        notes_header: str,
+        expected_notes: str,
+        amount: float,
+        tx_type: TransactionType,
+        tmp_path: Path,
+    ) -> None:
+        tx = Transaction(
+            date=date(2026, 1, 15),
+            description="Foreign transaction",
+            amount=amount,
+            tx_type=tx_type,
+            original_amount=35.45,
+            original_currency="USD",
+            exchange_rate=17.76559,
+        )
+        output = tmp_path / "foreign.csv"
+        get_exporter(format_name).export([tx], output)
+
+        with open(output) as f:
+            row = next(csv.DictReader(f))
+        assert row[notes_header] == expected_notes
 
 
 class TestExporterRegistry:

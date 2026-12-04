@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 from abc import ABC, abstractmethod
 from pathlib import Path
+from typing import ClassVar
 
 from bankparser.models import Transaction
 
@@ -14,6 +15,13 @@ class BaseExporter(ABC):
 
     format_name: str = ""
     description: str = ""
+    inflows_positive: ClassVar[bool] = False
+
+    def format_amount(self, tx: Transaction) -> str:
+        """Format the amount using this exporter's sign convention."""
+        amount = -tx.amount if self.inflows_positive else tx.amount
+        formatted = f"{amount:.2f}"
+        return "0.00" if formatted == "-0.00" else formatted
 
     @abstractmethod
     def get_headers(self) -> list[str]:

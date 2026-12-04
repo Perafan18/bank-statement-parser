@@ -109,6 +109,10 @@ def parse(
 
             msg = f"  ✅ {result.transaction_count} transactions (bank: {result.info.bank})"
             click.echo(msg, err=True)
+            if result.checks and all(check.ok for check in result.checks):
+                click.echo(
+                    f"  ✅ Totals match the statement ({len(result.checks)} checks)", err=True
+                )
             categorizer.categorize_all(result.transactions)
             all_transactions.extend(result.transactions)
 

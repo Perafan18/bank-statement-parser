@@ -52,7 +52,7 @@ Key modules in `src/bankparser/`:
 - **models.py** — Core dataclasses: `Transaction`, `StatementInfo`, `ParseResult`, `TransactionType` enum
 - **parsers/** — Registry pattern. `BaseParser` (abstract) with `can_parse()`/`parse()` interface. Bank-specific implementations (amex.py, bbva.py, hsbc.py) use regex to extract transactions from pdfplumber text. `ParserRegistry` auto-detects bank by scanning first page.
 - **exporters/** — Registry pattern. `BaseExporter` (abstract) with `get_headers()`/`format_row()` interface. Formats: generic (all fields), sure (Sure/Maybe Finance), monarch (Monarch Money).
-- **database.py** — SQLite at `~/.bankparser/bankparser.db`. Stores categories and pattern-matching rules with priority. Seeds ~22 categories and ~80 rules on first init.
+- **database.py** — SQLite at `~/.bankparser/bankparser.db`. Stores categories and pattern-matching rules with priority. Seeds 23 categories and no rules on first init. Rules are created from the interactive prompt during `bankparse parse` or with `bankparse rules add`.
 - **categorizer.py** — Assigns categories: forced type overrides (Payment, Interest, etc.) → SQLite rule matching (case-insensitive substring + bank-specific, priority-ordered) → "Uncategorized" fallback.
 - **interactive.py** — Interactive CLI prompts for categorizing unknown transaction descriptions. Called by `cli.py` after parsing.
 - **cli.py** — Click CLI entry point. Commands: `parse`, `categories`, `rules`, `info`.
@@ -88,6 +88,6 @@ Key modules in `src/bankparser/`:
 - Regex patterns as class-level UPPERCASE compiled constants
 - Spanish date/number parsing helpers in `BaseParser` (Mexican bank formats)
 - Tests use pytest fixtures (`tmp_db`, `sample_transactions` in conftest.py)
-- Tests use inline text fixtures (mock `extract_text_from_pdf`), not real PDFs
+- Tests use inline text fixtures plus synthetic PDFs generated per bank and test session in pytest temporary directories; HSBC PDF tests require the `ocr` extra and Tesseract with Spanish language data (`tesseract-ocr`, `tesseract-ocr-spa`, `poppler-utils` on Ubuntu/Debian)
 - Ruff for linting/formatting, mypy for type checking (config in pyproject.toml)
 - Line length: 100 chars (ruff). Tests exempt from E501.
