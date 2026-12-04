@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+### Changed
+
+- **Behavior change:** `sure` and `monarch` CSV outputs now negate internal amounts: charges are negative, and payments and refunds/credits are positive. Sure's default `inflows_positive` import setting works as-is. The `generic` sign convention is unchanged.
+- Zero amounts are exported as `0.00`, never `-0.00`, in all formats. Original foreign-currency amounts in notes remain unsigned.
+
 ## [0.1.0] - 2026-03-01
 
 ### Added

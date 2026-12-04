@@ -120,8 +120,10 @@ Transactions are categorized in this order:
 
 ### Amount conventions
 
-- **Charges** are positive amounts (e.g. `499.00`)
-- **Payments and credits** are negative amounts (e.g. `-10000.00`)
+- **`generic`** preserves the internal convention: charges are positive (e.g. `499.00`), and payments and refunds/credits are negative (e.g. `-10000.00`).
+- **`sure` and `monarch`** use negative amounts for charges (e.g. `-499.00`) and positive amounts for payments and refunds/credits (e.g. `10000.00`).
+- Sure's default import setting, `signage_convention = "inflows_positive"`, works as-is; no sign adjustment is needed.
+- Zero amounts are exported as `0.00`, never `-0.00`. Original foreign-currency amounts in notes remain unsigned.
 - All amounts are in MXN unless `original_currency` is set
 
 ## Architecture

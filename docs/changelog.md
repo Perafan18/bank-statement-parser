@@ -4,6 +4,13 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 
 El formato esta basado en [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+### Cambiado
+
+- **Cambio de comportamiento:** los CSV de `sure` y `monarch` ahora invierten el signo del monto interno: cargos negativos y pagos y reembolsos/creditos positivos. La configuracion predeterminada `inflows_positive` de Sure funciona tal cual. La convencion de signos de `generic` no cambia.
+- Los montos cero se exportan como `0.00`, nunca `-0.00`, en todos los formatos. Los montos originales en moneda extranjera dentro de las notas conservan su valor sin signo.
+
 ## [0.1.0] - 2026-03-01
 
 ### Agregado

@@ -7,6 +7,7 @@ from bankparser.models import Transaction
 class MonarchExporter(BaseExporter):
     format_name = "monarch"
     description = "Monarch Money import format"
+    inflows_positive = True
 
     def get_headers(self) -> list[str]:
         return [
@@ -26,7 +27,7 @@ class MonarchExporter(BaseExporter):
         return [
             tx.date.isoformat(),
             tx.description,
-            f"{tx.amount:.2f}",
+            self.format_amount(tx),
             tx.category,
             bank_label,
             ", ".join(tx.tags) if tx.tags else "",

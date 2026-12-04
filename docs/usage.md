@@ -74,8 +74,10 @@ Las transacciones se categorizan en este orden:
 
 ### Convencion de montos
 
-- **Cargos** son montos positivos (ej. `499.00`)
-- **Pagos y creditos** son montos negativos (ej. `-10000.00`)
+- **`generic`** conserva la convencion interna: cargos positivos (ej. `499.00`) y pagos y reembolsos/creditos negativos (ej. `-10000.00`).
+- **`sure` y `monarch`** exportan cargos negativos (ej. `-499.00`) y pagos y reembolsos/creditos positivos (ej. `10000.00`).
+- La configuracion predeterminada de importacion de Sure, `signage_convention = "inflows_positive"`, funciona tal cual; no necesitas ajustar los signos.
+- Los montos cero se exportan como `0.00`, nunca `-0.00`. Los montos originales en moneda extranjera dentro de las notas conservan su valor sin signo.
 - Todos los montos estan en MXN a menos que `original_currency` este definido
 
 ## Depurar un estado de cuenta

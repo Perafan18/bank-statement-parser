@@ -30,7 +30,7 @@ class GenericExporter(BaseExporter):
         return [
             tx.date.isoformat(),
             tx.description,
-            f"{tx.amount:.2f}",
+            self.format_amount(tx),
             tx.currency,
             tx.bank,
             tx.cardholder,

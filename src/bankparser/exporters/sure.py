@@ -7,6 +7,7 @@ from bankparser.models import Transaction
 class SureExporter(BaseExporter):
     format_name = "sure"
     description = "Sure / Maybe Finance import format"
+    inflows_positive = True
 
     def get_headers(self) -> list[str]:
         return ["date", "name", "amount", "currency", "category", "tags", "account", "notes"]
@@ -35,7 +36,7 @@ class SureExporter(BaseExporter):
         return [
             tx.date.isoformat(),
             tx.description,
-            f"{tx.amount:.2f}",
+            self.format_amount(tx),
             tx.currency,
             tx.category,
             "|".join(tags),
