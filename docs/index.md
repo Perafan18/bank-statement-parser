@@ -9,7 +9,7 @@ Monarch Money, y otras.
 - **Soporte multi-banco**: Amex, BBVA, HSBC Mexico con auto-deteccion
 - **Categorizacion inteligente**: Reglas en SQLite con prioridad, patrones por banco, y ~80 reglas pre-configuradas
 - **Multiples formatos de exportacion**: Generico (todos los campos), Sure/Maybe Finance, Monarch Money
-- **Seguimiento de MSI**: Info de mensualidades preservada (cargo X de Y), tanto "sin intereses" como "con intereses"
+- **Seguimiento de mensualidades**: Los cargos conservan su número de mensualidad (cargo X de Y). Las tablas de compras diferidas BBVA (sin/con intereses) se guardan como planes separados y nunca como movimientos en el CSV.
 - **Moneda extranjera**: Monto original, codigo de divisa y tipo de cambio preservados
 - **Multi-tarjetahabiente**: Distingue titular vs adicionales (Amex)
 - **Filtros**: Por tarjetahabiente, tipo de transaccion, comisiones, MSI, solo cargos

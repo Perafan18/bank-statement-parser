@@ -27,7 +27,9 @@ COMPRAS Y CARGOS DIFERIDOS A MESES SIN INTERESES
     with patch.object(parser, "extract_text_from_pdf", return_value=[text]):
         result = parser.parse(Path("statement.pdf"))
 
-    assert [tx.amount for tx in result.transactions] == [100.10, 0.20, -40.00, 900.00]
+    assert [tx.amount for tx in result.transactions] == [100.10, 0.20, -40.00]
+    assert len(result.installment_plans) == 1
+    assert result.installment_plans[0].original_amount == 900.00
     assert [(c.label, c.expected, c.actual) for c in result.checks] == [
         ("BBVA total cargos", float(printed), 100.30),
         ("BBVA total abonos", 40.00, 40.00),

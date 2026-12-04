@@ -114,6 +114,26 @@ class ReconciliationCheck:
 
 
 @dataclass
+class InstallmentPlan:
+    """A deferred purchase plan, separate from posted monthly transactions.
+
+    Amounts are in MXN; annual_rate is expressed in percentage points (33 = 33%).
+    Period interest and tax are absent for plans without interest.
+    """
+
+    date: date
+    description: str
+    original_amount: float
+    pending_balance: float
+    required_payment: float
+    installment: str
+    annual_rate: float
+    with_interest: bool
+    period_interest: float | None = None
+    period_tax: float | None = None
+
+
+@dataclass
 class ParseResult:
     """Complete result of parsing a statement file."""
 
@@ -121,6 +141,7 @@ class ParseResult:
     transactions: list[Transaction]
     warnings: list[str] = field(default_factory=list)
     checks: list[ReconciliationCheck] = field(default_factory=list)
+    installment_plans: list[InstallmentPlan] = field(default_factory=list)
 
     def add_check(self, check: ReconciliationCheck) -> None:
         """Record a total check and warn on a mismatch without changing transactions."""

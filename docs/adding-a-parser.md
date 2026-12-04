@@ -282,6 +282,6 @@ bankparse parse samples/mybank/statement.pdf --bank mybank
 - **Fechas**: `DD de Mes` (Amex), `DD-mmm-YYYY` (BBVA/HSBC), `DD/MM/YYYY`
 - **Montos**: Siempre formato `$X,XXX.XX` con coma como separador de miles
 - **Creditos/pagos**: Indicados por signo `-`, sufijo `CR`, o columna separada
-- **MSI**: Mensualidades "sin intereses", usualmente en seccion separada
+- **Mensualidades**: BBVA registra el cargo mensual en la sección regular. Las tablas de compras diferidas describen planes con sus montos originales; llenan `ParseResult.installment_plans` y no generan movimientos ni filas CSV.
 - **Moneda extranjera**: Linea de continuacion con monto original, codigo de divisa y tipo de cambio
 - **IVA**: Impuesto sobre comisiones/intereses, usualmente en linea separada

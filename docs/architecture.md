@@ -18,7 +18,8 @@ PDF ──→ Parser (auto-detect) ──→ ParseResult ──→ Categorizer �
 | `TransactionType` | Enum: `CHARGE`, `PAYMENT`, `CREDIT`, `FEE`, `INTEREST`, `TAX`, `MSI`, `MSI_ADJUSTMENT`, `TRANSFER` |
 | `StatementInfo` | Metadatos del estado de cuenta: bank, account_number, cardholder, fechas del periodo, saldos |
 | `ReconciliationCheck` | Total impreso (`expected`) contra total extraído (`actual`), con `label`, `difference` (impreso menos extraído) y `ok`; comparación en centavos enteros |
-| `ParseResult` | Contenedor: `info` (StatementInfo) + `transactions` (lista) + `warnings` (lista) + `checks` (lista de ReconciliationCheck, vacía si no hay totales) |
+| `InstallmentPlan` | Metadatos del plan BBVA: date, description, original_amount, pending_balance, required_payment, installment, annual_rate (puntos porcentuales), with_interest, period_interest y period_tax opcionales. Montos en MXN; nunca se exportan a CSV. |
+| `ParseResult` | Contenedor: `info` (StatementInfo) + `transactions` (lista) + `warnings` (lista) + `checks` (lista de ReconciliationCheck, vacía si no hay totales) + `installment_plans` (lista de InstallmentPlan, vacía por defecto) |
 
 ## Parsers (`parsers/`)
 
@@ -27,7 +28,7 @@ Patron registry con auto-deteccion. Cada parser extiende `BaseParser`:
 | Parser | Banco | Extraccion de texto | Notas |
 |--------|-------|---------------------|-------|
 | `AmexParser` | American Express Mexico | pdfplumber | Multi-tarjetahabiente, MSI, moneda extranjera (USD), referencias RFC |
-| `BBVAParser` | BBVA Mexico (Bancomer) TDC | pdfplumber | Parseo en dos secciones (regular + MSI sin/con intereses), convencion de signo `+/-` |
+| `BBVAParser` | BBVA Mexico (Bancomer) TDC | pdfplumber | Movimientos regulares y planes separados (sin/con intereses), convencion de signo `+/-` |
 | `HSBCParser` | HSBC Mexico TDC | OCR (pytesseract) | Fuentes CID-encoded requieren OCR, limpieza extensiva de artefactos |
 
 ## Exporters (`exporters/`)

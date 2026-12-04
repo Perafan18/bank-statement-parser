@@ -25,6 +25,8 @@ bankparse parse statement.pdf --no-msi
 bankparse parse statement.pdf --cardholder garcia
 ```
 
+En BBVA, el CSV incluye las mensualidades registradas en la sección regular. Las tablas de compras diferidas sin/con intereses son metadatos de planes disponibles en `ParseResult.installment_plans`; sus montos originales, saldos y pagos requeridos no se exportan a CSV.
+
 ## Gestion de categorias
 
 Las categorias y reglas viven en una base de datos SQLite en `~/.bankparser/bankparser.db`. La base de datos se crea automaticamente en la primera ejecucion con ~22 categorias y ~80 reglas pre-configuradas.

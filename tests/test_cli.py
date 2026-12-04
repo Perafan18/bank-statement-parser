@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -15,6 +16,7 @@ from bankparser.models import (
     Transaction,
     TransactionType,
 )
+from bankparser.parsers.bbva import BBVAParser
 
 
 @pytest.fixture
@@ -80,6 +82,36 @@ class TestMainGroup:
 
 
 class TestParseCommand:
+    @pytest.mark.parametrize("charges_only", [False, True])
+    @pytest.mark.parametrize(
+        "fmt, expected_amount", [("generic", "-100.00"), ("sure", "100.00"), ("monarch", "100.00")]
+    )
+    def test_bbva_refund_survives_charges_only_and_plans_are_not_exported(
+        self, runner, tmp_path, tmp_db, fmt, expected_amount, charges_only
+    ):
+        pdf = tmp_path / "statement.pdf"
+        pdf.write_bytes(b"%PDF-1.4 fake")
+        text = """10-ene-2026 11-ene-2026 DEVOLUCION TIENDA - $100.00
+10-ene-2026 11-ene-2026 BMOVIL.PAGO TDC - $200.00
+COMPRAS Y CARGOS DIFERIDOS A MESES SIN INTERESES
+10-ene-2026 PLAN TIENDA $900.00 $600.00 $300.00 1 de 3 0.00%"""
+        output = tmp_path / "out.csv"
+        args = ["parse", str(pdf), "--bank", "bbva", "--no-ask", "-f", fmt, "-o", str(output)]
+        if charges_only:
+            args.append("--charges-only")
+        with (
+            patch.object(BBVAParser, "extract_text_from_pdf", return_value=[text]),
+            patch("bankparser.cli.get_db", return_value=tmp_db),
+        ):
+            result = runner.invoke(main, args)
+        assert result.exit_code == 0, result.output
+        with output.open(newline="", encoding="utf-8") as stream:
+            rows = list(csv.DictReader(stream))
+        assert len(rows) == (1 if charges_only else 2)
+        refund = next(row for row in rows if "DEVOLUCION TIENDA" in row.values())
+        assert expected_amount in refund.values()
+        assert "Payment" not in refund.values()
+
     @pytest.mark.parametrize("checks_ok", [[], [True, True], [True, False]])
     def test_parse_reports_only_all_passing_totals(
         self, runner, tmp_path, mock_parse_result, checks_ok

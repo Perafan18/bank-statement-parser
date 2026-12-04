@@ -8,15 +8,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- `InstallmentPlan` and `ParseResult.installment_plans` (empty by default) expose BBVA deferred purchase dates, descriptions, original amounts, pending balances, required payments, installment numbers, annual rates, and period interest/tax when present. Plans are not exported to CSV.
 - Statement reconciliation checks for BBVA regular-section charges/credits (excluding MSI tables), HSBC charges/credits (summing repeated OCR totals), and Amex totals per cardholder block. Mismatches add warnings without changing transactions; missing totals create no checks.
 - `ParseResult.checks` exposes expected/actual totals, cent-based differences, and pass status. The CLI confirms when all checks for a file pass.
 - Amex totals use the absolute net of each block, based on the fixture generator; validation against a real statement is still needed.
 
 ### Changed
 
+- **BBVA output change:** Deferred purchase table rows (sin/con intereses) no longer create transactions for the original purchase amount. Posted monthly installments remain in the regular transactions. Existing CSV consumers will see fewer rows and lower charge totals without the duplicated plan amounts.
 - **Behavior change:** `sure` and `monarch` CSV outputs now negate internal amounts: charges are negative, and payments and refunds/credits are positive. Sure's default `inflows_positive` import setting works as-is. The `generic` sign convention is unchanged.
 - Zero amounts are exported as `0.00`, never `-0.00`, in all formats. Original foreign-currency amounts in notes remain unsigned.
 - BBVA and HSBC PDF fixture generators now calculate printed totals from their transaction data.
+
+### Fixed
+
+- HSBC description cleanup preserves merchant names ending in A and removes only a separate trailing A OCR token, in both regular and split-amount transactions.
+- BBVA and HSBC purchases marked SIN INTERESES or S/INTERESES remain charges, so `--no-fees` keeps interest-free promotions.
+- BBVA refunds are classified as credits; only card payments receive the Payment category and are excluded by `--charges-only`. MSI adjustments retain their type.
+- BBVA and HSBC match IVA and INTERES/INTERESES as whole words, avoiding merchant-name false positives. Positive transactions cannot be classified as payments.
+- HSBC split-amount transactions use the same card-payment test as classification, preserving positive MERPAGO charges. Foreign refunds retain a negative credit amount, and zero expected foreign amounts skip the exchange-rate sanity check.
 
 ## [0.1.0] - 2026-03-01
 

@@ -80,6 +80,7 @@ class TestParseResult:
         assert result.total_charges == 0.0
         assert result.total_credits == 0.0
         assert result.transaction_count == 0
+        assert result.installment_plans == []
 
 
 @pytest.mark.parametrize(

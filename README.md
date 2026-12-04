@@ -15,7 +15,7 @@ Monarch Money, and others.
 - **Multi-bank support**: Amex, BBVA, HSBC Mexico with auto-detection
 - **Smart categorization**: SQLite-backed rules with priority, bank-specific patterns, and ~80 pre-seeded rules
 - **Multiple export formats**: Generic (all fields), Sure/Maybe Finance, Monarch Money
-- **MSI tracking**: Installment info preserved (cargo X de Y), both "sin intereses" and "con intereses"
+- **Installment tracking**: Posted installments retain their installment number (cargo X de Y). BBVA deferred purchase tables (sin/con intereses) are stored separately as plans, never CSV transactions.
 - **Foreign currency**: Original amount, currency code, and exchange rate preserved
 - **Multi-cardholder**: Distinguishes titular vs additional cardholders (Amex)
 - **Filtering**: By cardholder, transaction type, fees, MSI, charges-only
@@ -146,7 +146,8 @@ PDF ──→ Parser (auto-detect) ──→ ParseResult ──→ Categorizer �
 | `TransactionType` | Enum: `CHARGE`, `PAYMENT`, `CREDIT`, `FEE`, `INTEREST`, `TAX`, `MSI`, `MSI_ADJUSTMENT`, `TRANSFER` |
 | `StatementInfo` | Statement metadata: bank, account_number, cardholder, period dates, balances |
 | `ReconciliationCheck` | Printed total (`expected`) versus parsed total (`actual`), with `label`, `difference` (statement minus parsed), and `ok`; compared in whole cents |
-| `ParseResult` | Container: `info` (StatementInfo) + `transactions` (list) + `warnings` (list) + `checks` (list of ReconciliationCheck, empty when totals are absent) |
+| `InstallmentPlan` | BBVA plan metadata: date, description, original_amount, pending_balance, required_payment, installment, annual_rate (percentage points), with_interest, optional period_interest and period_tax. Amounts are in MXN; plans are never exported to CSV. |
+| `ParseResult` | Container: `info` (StatementInfo) + `transactions` (list) + `warnings` (list) + `checks` (list of ReconciliationCheck, empty when totals are absent) + `installment_plans` (list of InstallmentPlan, empty by default) |
 
 ### Parsers (`parsers/`)
 
@@ -155,7 +156,7 @@ Registry pattern with auto-detection. Each parser extends `BaseParser`:
 | Parser | Bank | Text extraction | Notes |
 |--------|------|-----------------|-------|
 | `AmexParser` | American Express Mexico | pdfplumber | Multi-cardholder, MSI, foreign currency (USD), RFC references |
-| `BBVAParser` | BBVA Mexico (Bancomer) TDC | pdfplumber | Two-section parsing (regular + MSI sin/con intereses), `+/-` sign convention |
+| `BBVAParser` | BBVA Mexico (Bancomer) TDC | pdfplumber | Regular transactions plus separate installment plans (sin/con intereses), `+/-` sign convention |
 | `HSBCParser` | HSBC Mexico TDC | OCR (pytesseract) | CID-encoded fonts require OCR, extensive artifact cleanup |
 
 ### Exporters (`exporters/`)
@@ -498,7 +499,7 @@ bankparse parse samples/mybank/statement.pdf --bank mybank
 - **Dates**: `DD de Mes` (Amex), `DD-mmm-YYYY` (BBVA/HSBC), `DD/MM/YYYY`
 - **Amounts**: Always `$X,XXX.XX` format with comma thousands separator
 - **Credits/payments**: Indicated by `-` sign, `CR` suffix, or separate column
-- **MSI**: "Meses sin intereses" installments, usually in a separate section
+- **Installments**: BBVA posts monthly installments in the regular section. Separate deferred purchase tables describe plans, including original amounts; they populate `ParseResult.installment_plans` and do not create transactions or CSV rows.
 - **Foreign currency**: Continuation line with original amount, currency code, and exchange rate
 - **IVA**: Tax on fees/interest, usually a separate line item
 

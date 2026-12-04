@@ -5,6 +5,8 @@ transaction parsing against text extracted from a real BBVA TDC PDF statement.
 """
 
 from datetime import date
+from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
@@ -205,21 +207,27 @@ class TestBBVAMSISinIntereses:
         return BBVAParser()
 
     @pytest.fixture
-    def transactions(self, parser):
-        lines = BBVA_MSI_SIN_TEXT.split("\n")
-        return parser._parse_msi_section(lines)
+    def result(self, parser):
+        with patch.object(parser, "extract_text_from_pdf", return_value=[BBVA_MSI_SIN_TEXT]):
+            return parser.parse(Path("statement.pdf"))
 
-    def test_parse_msi_sin_intereses_count(self, transactions):
-        """Should parse exactly 1 transaction from MSI sin intereses section."""
-        assert len(transactions) == 1
+    def test_parse_msi_sin_intereses_count(self, result):
+        """A plan is metadata, never an additional charge."""
+        assert result.transactions == []
+        assert len(result.installment_plans) == 1
 
-    def test_parse_msi_sin_intereses_fields(self, transactions):
-        """Should correctly extract date, amount, installment, and type."""
-        tx = transactions[0]
-        assert tx.date == date(2026, 1, 31)
-        assert tx.amount == 11770.00
-        assert tx.installment == "1 de 3"
-        assert tx.tx_type == TransactionType.MSI
+    def test_parse_msi_sin_intereses_fields(self, result):
+        plan = result.installment_plans[0]
+        assert plan.date == date(2026, 1, 31)
+        assert plan.description == "COMPRA TIENDA GRANDE"
+        assert plan.original_amount == 11770.00
+        assert plan.pending_balance == 7846.00
+        assert plan.required_payment == 3924.00
+        assert plan.installment == "1 de 3"
+        assert plan.annual_rate == 0.0
+        assert plan.with_interest is False
+        assert plan.period_interest is None
+        assert plan.period_tax is None
 
 
 class TestBBVAMSIConIntereses:
@@ -230,27 +238,33 @@ class TestBBVAMSIConIntereses:
         return BBVAParser()
 
     @pytest.fixture
-    def transactions(self, parser):
-        lines = BBVA_MSI_CON_TEXT.split("\n")
-        return parser._parse_msi_section(lines)
+    def result(self, parser):
+        with patch.object(parser, "extract_text_from_pdf", return_value=[BBVA_MSI_CON_TEXT]):
+            return parser.parse(Path("statement.pdf"))
 
-    def test_parse_msi_con_intereses_count(self, transactions):
-        """Should parse exactly 2 transactions from MSI con intereses section."""
-        assert len(transactions) == 2
+    def test_parse_msi_con_intereses_count(self, result):
+        assert result.transactions == []
+        assert len(result.installment_plans) == 2
 
-    def test_parse_msi_con_intereses_fields(self, transactions):
-        """First transaction should have correct date, amount, installment, and type."""
-        tx = transactions[0]
-        assert tx.date == date(2023, 11, 16)
-        assert tx.amount == 6304.00
-        assert tx.installment == "26 de 36"
-        assert tx.tx_type == TransactionType.MSI
+    @pytest.mark.parametrize(
+        "index, original, pending, required, interest, tax",
+        [(0, 6304.00, 2412.96, 279.79, 74.40, 10.61), (1, 6161.00, 2358.33, 273.44, 72.72, 10.37)],
+    )
+    def test_parse_msi_con_intereses_fields(
+        self, result, index, original, pending, required, interest, tax
+    ):
+        plan = result.installment_plans[index]
+        assert plan.date == date(2023, 11, 16)
+        assert plan.description == "EFECTIVO INMEDIATO"
+        assert plan.original_amount == original
+        assert plan.pending_balance == pending
+        assert plan.required_payment == required
+        assert plan.installment == "26 de 36"
+        assert plan.annual_rate == 33.0
+        assert plan.with_interest is True
+        assert plan.period_interest == interest
+        assert plan.period_tax == tax
 
-    def test_parse_msi_con_skips_continuation(self, transactions):
-        """The '36 M.' continuation lines should not produce transactions."""
-        # If continuation lines were parsed, we'd have more than 2 transactions
-        assert len(transactions) == 2
-        # Also verify none of the descriptions contain just "M."
-        for tx in transactions:
-            assert tx.description != "M."
-            assert tx.description != "36 M."
+    def test_parse_msi_con_skips_continuation(self, result):
+        assert len(result.installment_plans) == 2
+        assert all(plan.description == "EFECTIVO INMEDIATO" for plan in result.installment_plans)
